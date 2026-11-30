@@ -213,7 +213,6 @@ window.TALK_EN = {
         'If it returns "downloadable", show an explicit button for the user to opt in. Up to this line we have downloaded zero bytes.',
       ],
       codeDemoTitle: 'Model Concierge · 6 APIs',
-      codeLabel: 'Chrome 148+ · Prompt API · Zero-download probe',
     },
     {
       id: 'gesture-download-code',
@@ -239,7 +238,6 @@ window.TALK_EN = {
         'In catch, distinguish NotAllowedError from NetworkError or InvalidStateError so users see actionable remediation instead of opaque errors.',
       ],
       codeDemoTitle: 'Model Concierge · 6 APIs',
-      codeLabel: 'Chrome 148+ · User-activated create with live progress',
     },
     {
       id: 'demo-concierge',
@@ -312,7 +310,6 @@ window.TALK_EN = {
         'Finally, session?.destroy() runs unconditionally in finally, pagehide — never unload — preserves BFCache, and for repeated system prompts pre-warm one baseSession, clone with baseSession.clone({ signal }) per task, and destroy every clone in finally.',
       ],
       codeDemoTitle: 'Stream Garden · Live Abort',
-      codeLabel: 'Chrome 148+ · Cancellable, XSS-safe, zero-leak stream',
     },
     {
       id: 'demo-stream-garden',
@@ -412,7 +409,6 @@ window.TALK_EN = {
         'Third, inside the frame you diagnose policy without downloading any model using the defensive fallback document.permissionsPolicy || document.featurePolicy and allowsFeature("language-model"), immediately separating policy blocks from hardware limits.',
       ],
       codeDemoTitle: 'Iframe Passport · :8080 ↔ :8081',
-      codeLabel: 'HTTP + HTML + JS · Zero-download policy check',
     },
     {
       id: 'demo-iframe-passport',

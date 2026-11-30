@@ -216,8 +216,10 @@ try {
     for (const size of [{ width: 1600, height: 900 }, { width: 1280, height: 720 }, { width: 900, height: 1100 }]) {
       await page.setViewportSize(size);
       for (const cs of meta.codeSlides) {
+        assert.equal(cs.codeLabel, undefined, `${lang}/${cs.id}: codeLabel metadata ribbon must be omitted`);
         for (let step = 0; step <= cs.builds.length; step++) {
           await page.evaluate(({ idx, st }) => deck.navigate(idx, st, false), { idx: cs.index, st: step });
+          assert.equal(await page.locator('.code-label').count(), 0, `${lang}/${cs.id}: .code-label must not render`);
           assert.equal(await page.locator('.code-window code').textContent(), cs.code, `${lang}/${cs.id}: tokenization altered code text`);
           const focused = await page.locator('.code-line.is-focused').evaluateAll(ns => ns.map(n => Number(n.dataset.line)));
           assert.deepEqual(focused, cs.codeFocus[step], `${lang}/${cs.id} step ${step}: wrong focused lines`);
