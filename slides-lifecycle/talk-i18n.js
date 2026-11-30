@@ -5,6 +5,14 @@
       ? base.map((item, idx) => ({ ...item, ...(override[idx] || {}) }))
       : (override || base);
 
+  const mergeDiagram = (base, override) =>
+    Array.isArray(base) && Array.isArray(override)
+      ? base.map((card, idx) => {
+          const ov = override[idx] || {};
+          return { ...card, ...ov, items: mergeList(card.items, ov.items) };
+        })
+      : (override || base);
+
   if (I18N.lang === 'en' && window.TALK_EN) {
     TALK.title = TALK_EN.title;
     TALK.defaults = { ...TALK.defaults, ...TALK_EN.defaults };
@@ -16,8 +24,10 @@
         ...slide,
         ...enSlide,
         meme: slide.meme && enSlide.meme ? { ...slide.meme, ...enSlide.meme } : (enSlide.meme || slide.meme),
+        snippet: slide.snippet && enSlide.snippet ? { ...slide.snippet, ...enSlide.snippet } : (enSlide.snippet || slide.snippet),
         qrSpotlight: slide.qrSpotlight && enSlide.qrSpotlight ? { ...slide.qrSpotlight, ...enSlide.qrSpotlight } : (enSlide.qrSpotlight || slide.qrSpotlight),
         actionLink: slide.actionLink && enSlide.actionLink ? { ...slide.actionLink, ...enSlide.actionLink } : (enSlide.actionLink || slide.actionLink),
+        diagram: mergeDiagram(slide.diagram, enSlide.diagram),
         points: mergeList(slide.points, enSlide.points),
         media: mergeList(slide.media, enSlide.media),
         demoCards: mergeList(slide.demoCards, enSlide.demoCards),

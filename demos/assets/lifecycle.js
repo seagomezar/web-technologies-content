@@ -3,6 +3,7 @@
   const isEs = I18N.lang === 'es';
   const t = (en, es) => (isEs ? es : en);
   const isFileProtocol = location.protocol === 'file:';
+  const copyTimers = new Set();
 
   function getPoolStats() {
     return machines.get('ai-session-pool')?.getContext() || {
@@ -34,21 +35,211 @@
     }
   }
 
+  function triggerOneShot(el, className) {
+    if (!el) return;
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+  }
+
+  function ensureCopyToast() {
+    let toast = $('#lc-copy-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'lc-copy-toast';
+      toast.className = 'lc-copy-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      toast.hidden = true;
+      document.body.append(toast);
+    }
+    return toast;
+  }
+
+  let toastTimer = null;
+  function showCopyToast(value) {
+    const toast = ensureCopyToast();
+    const isChromeUrl = String(value).startsWith('chrome://');
+    toast.textContent = isChromeUrl
+      ? t(`✓ Copied ${value} — paste it in Chrome's address bar`, `✓ Copiado ${value} — pégalo en la barra de Chrome`)
+      : t(`✓ Copied to clipboard: ${value}`, `✓ Copiado al portapapeles: ${value}`);
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 2200);
+    copyTimers.add(toastTimer);
+  }
+
+  async function writeClipboard(value) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch { /* fallback below */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function bindCopyDelegation(root) {
+    root.addEventListener('click', event => {
+      const btn = event.target.closest('[data-copy]');
+      if (!btn) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const value = btn.dataset.copy;
+      if (!value) return;
+      const badge = btn.querySelector('[data-copy-label]') || btn;
+      if (!btn.dataset.defaultLabel) btn.dataset.defaultLabel = badge.textContent;
+      btn.dataset.copied = 'true';
+      badge.textContent = t('✓ Copied', '✓ Copiado');
+      showCopyToast(value);
+      writeClipboard(value);
+      clearTimeout(Number(btn.dataset.copyTimerId || 0));
+      const tid = setTimeout(() => {
+        delete btn.dataset.copied;
+        badge.textContent = btn.dataset.defaultLabel || t('Copy', 'Copiar');
+        copyTimers.delete(tid);
+      }, 1800);
+      btn.dataset.copyTimerId = String(tid);
+      copyTimers.add(tid);
+    });
+  }
+
+  function setupDrawerHtml({ themeClass, title, badge, intro, flags, docs }) {
+    const flagItems = flags.map(f => `<button type="button" class="lc-flag-pill" data-copy="${esc(f.value)}" title="${esc(t('Copy to clipboard', 'Copiar al portapapeles'))}">
+      <span class="lc-flag-pill-main">
+        <code data-original>${esc(f.value)}</code>
+        <small>${esc(f.note)}</small>
+      </span>
+      <span class="lc-flag-copy-badge" data-copy-label>${t('Copy', 'Copiar')}</span>
+    </button>`).join('');
+
+    const docItems = docs.map(d => `<a class="lc-doc-link" href="${esc(d.href)}" target="_blank" rel="noreferrer">${esc(d.label)} ↗</a>`).join('');
+
+    return `<details class="lc-setup-drawer ${themeClass} full" id="lc-setup-drawer">
+      <summary class="lc-setup-summary">
+        <span class="lc-setup-summary-left">
+          <span class="lc-setup-icon" aria-hidden="true">⚙</span>
+          <strong>${esc(title)}</strong>
+          <span class="lc-setup-badge">${esc(badge)}</span>
+        </span>
+        <span class="lc-setup-toggle-hint">${t('Flags & Docs', 'Flags y Docs')} <span class="lc-setup-chevron" aria-hidden="true">▾</span></span>
+      </summary>
+      <div class="lc-setup-body">
+        <p class="lc-setup-intro">${esc(intro)}</p>
+        <div class="lc-flag-grid">${flagItems}</div>
+        <div class="lc-docs-strip">
+          <span class="lc-docs-label">${t('OFFICIAL DOCS:', 'DOCS OFICIALES:')}</span>
+          <div class="lc-docs-links">${docItems}</div>
+        </div>
+      </div>
+    </details>`;
+  }
+
+  addEventListener('pagehide', () => {
+    for (const tid of copyTimers) clearTimeout(tid);
+    copyTimers.clear();
+  });
+
   /* =========================================================================
-     DEMO 01 · model-concierge — Light Editorial Aviation Departure Board
+     DEMO 01 · model-concierge — Light Editorial Aviation Departure Board (V2)
      ========================================================================= */
   if (id === 'model-concierge') {
     const API_SPECS = [
-      { name: 'LanguageModel', code: 'LM', opts: {}, displayOpts: '{ expectedInputs: ["en"], expectedOutputs: ["en"] }', channel: 'Prompt API · Chrome 148+' },
-      { name: 'Summarizer', code: 'SM', opts: {}, displayOpts: '{ type: "key-points", length: "short", outputLanguage: "en" }', channel: 'Summarizer API · Chrome 138+' },
-      { name: 'LanguageDetector', code: 'LD', opts: {}, displayOpts: '{}', channel: 'Detector API · Chrome 138+' },
-      { name: 'Translator', code: 'TR', opts: { sourceLanguage: 'es', targetLanguage: 'en' }, displayOpts: '{ sourceLanguage: "es", targetLanguage: "en" }', channel: 'Translator API · Chrome 138+' },
-      { name: 'Proofreader', code: 'PR', opts: {}, displayOpts: '{ expectedInputLanguages: ["en"] }', channel: 'Proofreader · Developer Trial' },
-      { name: 'SemanticEmbedder', code: 'SE', opts: {}, displayOpts: '{}', channel: 'Embedder · Canary 153+' }
+      {
+        name: 'LanguageModel',
+        code: 'LM',
+        opts: { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] },
+        displayOpts: '{ expectedInputs: ["en"], expectedOutputs: ["en"] }',
+        channel: 'Chrome 148+ Stable',
+        flag: null,
+        doc: 'https://developer.chrome.com/docs/ai/prompt-api'
+      },
+      {
+        name: 'Summarizer',
+        code: 'SM',
+        opts: { type: 'key-points', format: 'plain-text', length: 'short', expectedInputLanguages: ['en'], outputLanguage: 'en' },
+        displayOpts: '{ type: "key-points", length: "short", outputLanguage: "en" }',
+        channel: 'Chrome 138+ Stable',
+        flag: 'chrome://flags/#summarizer-api-performance-preference',
+        doc: 'https://developer.chrome.com/docs/ai/summarizer-api'
+      },
+      {
+        name: 'LanguageDetector',
+        code: 'LD',
+        opts: {},
+        displayOpts: '{}',
+        channel: 'Chrome 138+ Stable',
+        flag: null,
+        doc: 'https://developer.chrome.com/docs/ai/language-detection'
+      },
+      {
+        name: 'Translator',
+        code: 'TR',
+        opts: { sourceLanguage: 'es', targetLanguage: 'en' },
+        displayOpts: '{ sourceLanguage: "es", targetLanguage: "en" }',
+        channel: 'Chrome 138+ Stable',
+        flag: null,
+        doc: 'https://developer.chrome.com/docs/ai/translator-api'
+      },
+      {
+        name: 'Proofreader',
+        code: 'PR',
+        opts: { expectedInputLanguages: ['en'] },
+        displayOpts: '{ expectedInputLanguages: ["en"] }',
+        channel: 'Developer Trial (150+)',
+        flag: 'chrome://flags/#proofreader-api',
+        doc: 'https://developer.chrome.com/docs/ai/proofreader-api'
+      },
+      {
+        name: 'SemanticEmbedder',
+        code: 'SE',
+        opts: {},
+        displayOpts: '{}',
+        channel: 'Canary 153+ Trial',
+        flag: 'chrome://flags/#semantic-embedder-api',
+        doc: 'https://github.com/explainers-by-googlers/embedding-api'
+      }
     ];
 
     let prepController = null;
     let currentRows = API_SPECS.map(spec => ({ ...spec, state: 'unchecked' }));
+
+    const conciergeDrawer = setupDrawerHtml({
+      themeClass: 'lc-setup-light',
+      title: t('Chrome Setup · Copyable Flags & Official Docs', 'Configurar Chrome · Flags copiables y Docs oficiales'),
+      badge: t('0 flags for Stable Chrome 148+ · 2 trial flags', '0 flags en Chrome 148+ estable · 2 flags de prueba'),
+      intro: t(
+        'LanguageModel (148+), Summarizer, Translator & LanguageDetector (138+) work with 0 flags on eligible desktop Chrome (≥22 GB free disk). For developer trials, copy a chrome:// URL into Chrome’s address bar and relaunch.',
+        'LanguageModel (148+), Summarizer, Translator y LanguageDetector (138+) funcionan con 0 flags en Chrome de escritorio compatible (≥22 GB libres). Para pruebas de desarrollador, copia el flag en la barra de direcciones de Chrome y reinicia.'
+      ),
+      flags: [
+        { value: 'chrome://flags/#proofreader-api', note: t('Proofreader API (Chrome 150+ English-only)', 'Proofreader API (Chrome 150+ solo inglés)') },
+        { value: 'chrome://flags/#semantic-embedder-api', note: t('SemanticEmbedder (Canary 153+)', 'SemanticEmbedder (Canary 153+)') },
+        { value: 'chrome://flags/#summarizer-api-performance-preference', note: t('Summarizer speed specialist trial', 'Prueba de especialista speed de Summarizer') },
+        { value: 'chrome://on-device-internals', note: t('Broker State, eligibility & model size', 'Broker State, elegibilidad y tamaño del modelo') },
+        { value: 'chrome://components', note: t('Optimization Guide On Device Model', 'Componente Optimization Guide On Device Model') }
+      ],
+      docs: [
+        { label: t('Get Started', 'Primeros pasos'), href: 'https://developer.chrome.com/docs/ai/get-started' },
+        { label: "Do's & Don'ts", href: 'https://developer.chrome.com/docs/ai/built-in-ai-dos-donts' },
+        { label: 'Prompt API', href: 'https://developer.chrome.com/docs/ai/prompt-api' },
+        { label: 'Proofreader API', href: 'https://developer.chrome.com/docs/ai/proofreader-api' },
+        { label: 'Translator API', href: 'https://developer.chrome.com/docs/ai/translator-api' }
+      ]
+    });
 
     app.innerHTML = `${fileBannerHtml()}
       <div class="lc-mc-ribbon full" aria-label="${t('Availability state legend and session telemetry', 'Leyenda de estados de disponibilidad y telemetría de sesiones')}">
@@ -66,13 +257,15 @@
         </div>
       </div>
 
+      ${conciergeDrawer}
+
       <section class="panel lc-mc-panel lc-mc-board-panel">
         <div class="lc-mc-panel-head">
           <div class="lc-mc-head-left">
             <span class="lc-mc-gate" data-original>GATE 01</span>
             <div>
               <h2>${t('API Availability Check', 'Tablero de APIs del Navegador (6 interfaces)')}</h2>
-              <p class="lc-mc-sub">${t('Query static', 'Consulta estática')} <code>availability()</code> ${t('across 6 Chrome Built-in AI interfaces without triggering downloads.', 'en las 6 APIs de Chrome Built-in AI sin disparar descargas automáticas.')}</p>
+              <p class="lc-mc-sub">${t('Query static', 'Consulta estática')} <code>availability()</code> ${t('across 6 Chrome Built-in AI interfaces with identical create() options and live inline downloadprogress.', 'en las 6 APIs de Chrome Built-in AI con opciones idénticas para create() y barra downloadprogress inline.')}</p>
             </div>
           </div>
           <button type="button" id="inspect" class="lc-mc-inspect-btn">${t('Check Browser APIs', 'Comprobar APIs del navegador')}</button>
@@ -93,7 +286,7 @@
         </div>
 
         <h2>${t('Session Lifecycle', 'Ciclo de Vida de Sesión')}</h2>
-        <p class="lc-mc-sub">${t('Transactional', 'Control transaccional mediante')} <code>withSession()</code> ${t('with explicit', 'con')} <code>AbortController</code> ${t('and', 'y')} <code>destroy()</code>.</p>
+        <p class="lc-mc-sub">${t('Transactional', 'Control transaccional mediante')} <code>withSession()</code> ${t('with synchronous gesture capture,', 'con captura síncrona del gesto,')} <code>AbortController</code> ${t('and', 'y')} <code>destroy()</code>.</p>
 
         <div id="mc-activation-card" class="lc-mc-box lc-mc-activation">
           <div>
@@ -103,12 +296,15 @@
           <span id="mc-activation-pill" class="lc-mc-state-pill tone-neutral" data-original>false</span>
         </div>
 
-        <div class="lc-mc-box lc-mc-progress-box">
+        <div id="mc-progress-box" class="lc-mc-box lc-mc-progress-box" data-phase="idle">
           <div class="lc-mc-progress-head">
             <code>downloadprogress</code>
             <span id="mc-progress-label" class="lc-mc-progress-pct">${t('0% (idle)', '0% (inactivo)')}</span>
           </div>
-          <progress id="mc-progress" max="100" value="0" aria-label="${t('Model download progress', 'Progreso de descarga del modelo')}"></progress>
+          <div class="lc-mc-track lc-mc-pass-track">
+            <span id="mc-progress-fill" class="lc-mc-fill" style="width:0%"></span>
+          </div>
+          <progress id="mc-progress" class="sr-only" max="100" value="0" aria-label="${t('Model download progress', 'Progreso de descarga del modelo')}"></progress>
           <div class="lc-mc-progress-foot">
             <code id="mc-progress-loaded" data-original>e.loaded: — · monitor(m)</code>
             <button type="button" id="mc-abort" class="secondary lc-mc-abort-btn" disabled>${t('Cancel download', 'Cancelar descarga')}</button>
@@ -117,7 +313,7 @@
 
         <ol id="mc-steps" class="lc-mc-steps">
           <li data-step="1"><span class="lc-mc-step-num">1</span><div><code>availability(opts)</code><small>${t('Passive cache check with identical options', 'Inspección pasiva con opciones idénticas')}</small></div></li>
-          <li data-step="2"><span class="lc-mc-step-num">2</span><div><code>create({ monitor, signal })</code><small>${t('User-activated creation with download telemetry', 'Creación tras gesto humano con telemetría')}</small></div></li>
+          <li data-step="2"><span class="lc-mc-step-num">2</span><div><code>create({ monitor, signal })</code><small>${t('Synchronous gesture-safe creation + 3-phase progress', 'Creación síncrona en clic + progreso en 3 fases')}</small></div></li>
           <li data-step="3"><span class="lc-mc-step-num">3</span><div><code>withSession() callback</code><small>${t('Scoped execution while session is active', 'Ejecución acotada mientras la sesión está activa')}</small></div></li>
           <li data-step="4"><span class="lc-mc-step-num">4</span><div><code>finally { session.destroy() }</code><small>${t('Deterministic VRAM/RAM release (0 leaks)', 'Liberación determinista de VRAM/RAM (0 fugas)')}</small></div></li>
         </ol>
@@ -145,8 +341,10 @@
           </div>
         </div>
 
-        <p class="lc-mc-rule"><strong>${t('Architecture rule:', 'Regla de arquitectura:')}</strong> ${t('Availability is a 4-state machine, never a boolean.', 'La disponibilidad es una máquina de estados de 4 valores, nunca un booleano.')}</p>
+        <p class="lc-mc-rule"><strong>${t('Architecture rule:', 'Regla de arquitectura:')}</strong> ${t('Availability is a 4-state machine, never a boolean. Chrome holds back the final 10% (90% → 100%) while loading weights into memory.', 'La disponibilidad es una máquina de estados de 4 valores, nunca un booleano. Chrome retiene el último 10% (90% → 100%) mientras carga los pesos en memoria.')}</p>
       </section>`;
+
+    bindCopyDelegation(app);
 
     const conciergeMachine = createMachine({
       id: 'model-concierge',
@@ -158,6 +356,8 @@
         activeApi: null,
         lastVerifiedApi: null,
         downloadPercent: null,
+        downloadRatio: null,
+        downloadPhase: 'idle',
         userActivated: false,
         lastError: null
       },
@@ -187,12 +387,22 @@
         ready: {
           on: {
             INSPECT: 'checking',
+            UPDATE_STATUS: {
+              target: 'ready',
+              assign: (ctx, p) => {
+                const statuses = { ...ctx.statuses, [p.api]: p.state };
+                const availableCount = Object.values(statuses).filter(s => !['unavailable', 'not exposed'].includes(s)).length;
+                return { statuses, availableCount };
+              }
+            },
             PREPARE_SESSION: {
               target: 'preparing_session',
               assign: (_, p) => ({
                 activeApi: typeof p === 'string' ? p : p.api,
                 userActivated: typeof p === 'object' ? Boolean(p.userActivated) : false,
                 downloadPercent: 0,
+                downloadRatio: 0,
+                downloadPhase: 'starting',
                 lastError: null
               })
             }
@@ -203,7 +413,21 @@
           on: {
             DOWNLOAD_PROGRESS: {
               target: 'preparing_session',
-              assign: (_, pct) => ({ downloadPercent: pct })
+              assign: (_, p) => {
+                if (typeof p === 'number') {
+                  const ratio = Math.max(0, Math.min(1, p / 100));
+                  return {
+                    downloadPercent: p,
+                    downloadRatio: ratio,
+                    downloadPhase: ratio <= 0 ? 'starting' : ratio >= 1 ? 'ready' : ratio >= 0.89 ? 'loading' : 'downloading'
+                  };
+                }
+                return {
+                  downloadPercent: p.pct,
+                  downloadRatio: p.ratio,
+                  downloadPhase: p.phase
+                };
+              }
             },
             SESSION_RELEASED: {
               target: 'session_verified',
@@ -211,28 +435,40 @@
                 lastVerifiedApi: ctx.activeApi,
                 activeApi: null,
                 downloadPercent: 100,
+                downloadRatio: 1,
+                downloadPhase: 'ready',
                 lastError: null
               })
             },
             SESSION_ABORTED: {
               target: 'aborted',
-              assign: () => ({ activeApi: null, lastError: null })
+              assign: () => ({ activeApi: null, downloadPhase: 'aborted', lastError: null })
             },
             SESSION_ERROR: {
               target: 'error',
-              assign: (_, lastError) => ({ activeApi: null, lastError })
+              assign: (_, lastError) => ({ activeApi: null, downloadPhase: 'error', lastError })
             }
           }
         },
         session_verified: {
           on: {
             INSPECT: 'checking',
+            UPDATE_STATUS: {
+              target: 'session_verified',
+              assign: (ctx, p) => {
+                const statuses = { ...ctx.statuses, [p.api]: p.state };
+                const availableCount = Object.values(statuses).filter(s => !['unavailable', 'not exposed'].includes(s)).length;
+                return { statuses, availableCount };
+              }
+            },
             PREPARE_SESSION: {
               target: 'preparing_session',
               assign: (_, p) => ({
                 activeApi: typeof p === 'string' ? p : p.api,
                 userActivated: typeof p === 'object' ? Boolean(p.userActivated) : false,
                 downloadPercent: 0,
+                downloadRatio: 0,
+                downloadPhase: 'starting',
                 lastError: null
               })
             }
@@ -247,6 +483,8 @@
                 activeApi: typeof p === 'string' ? p : p.api,
                 userActivated: typeof p === 'object' ? Boolean(p.userActivated) : false,
                 downloadPercent: 0,
+                downloadRatio: 0,
+                downloadPhase: 'starting',
                 lastError: null
               })
             }
@@ -261,6 +499,8 @@
                 activeApi: typeof p === 'string' ? p : p.api,
                 userActivated: typeof p === 'object' ? Boolean(p.userActivated) : false,
                 downloadPercent: 0,
+                downloadRatio: 0,
+                downloadPhase: 'starting',
                 lastError: null
               })
             }
@@ -280,46 +520,192 @@
       return 'neutral';
     }
 
-    function stateHint(state) {
+    function stateHint(state, apiName) {
       if (state === 'available') return t('Ready on device', 'Listo en local');
-      if (state === 'downloadable') return t('Requires user gesture', 'Requiere gesto humano');
-      if (state === 'downloading') return t('Downloading model…', 'Descargando modelo…');
-      if (state === 'unavailable') return t('Unsupported or policy-blocked', 'No soportado o bloqueado');
-      if (state === 'not exposed') return t('API not exposed in browser', 'API no expuesta en navegador');
+      if (state === 'downloadable') {
+        if (apiName === 'Translator') return t('Requires user gesture (new language pairs report downloadable)', 'Requiere gesto humano (pares nuevos reportan downloadable)');
+        return t('Requires user gesture to download', 'Requiere gesto humano para descargar');
+      }
+      if (state === 'downloading') return t('Downloading model component…', 'Descargando componente del modelo…');
+      if (state === 'unavailable') return t('Unsupported hardware/disk or policy-blocked', 'Hardware/disco no compatible o bloqueado');
+      if (state === 'not exposed') return t('API not exposed in this browser build', 'API no expuesta en esta versión');
       if (state === 'unchecked') return t('Click Check Browser APIs', 'Pulsa Comprobar APIs');
       return t('Probe returned error', 'Error al consultar');
     }
 
-    function renderBoard() {
+    function formatProgressStage(phase, pct, ratio) {
+      const displayPct = ratio > 0 && ratio < 0.01 ? '<1%' : `${pct}%`;
+      if (phase === 'starting') return t('Starting download / checking Chrome component… 0%', 'Iniciando descarga / verificando componente Chrome… 0%');
+      if (phase === 'loading') return t(`Unpacking & loading into memory… (${displayPct})`, `Descomprimiendo y cargando en memoria… (${displayPct})`);
+      if (phase === 'ready') return t('100% completed · session released', '100% completado · sesión liberada');
+      if (phase === 'aborted') return t('Download aborted via AbortController', 'Descarga abortada con AbortController');
+      if (phase === 'error') return t('Creation failed — see diagnostic hint below', 'Error al crear sesión — revisa la guía inferior');
+      if (phase === 'downloading') return t(`Downloading model… ${displayPct}`, `Descargando modelo… ${displayPct}`);
+      return t('0% (idle)', '0% (inactivo)');
+    }
+
+    function buildRemediationHtml(spec, state, err) {
+      const errName = err?.name || '';
+      const errMsg = err?.message || '';
+      const showFlagForTrial = (spec.name === 'Proofreader' || spec.name === 'SemanticEmbedder') && (['not exposed', 'unavailable'].includes(state) || err);
+      if (!err && !showFlagForTrial) return '';
+
+      if (spec.name === 'Proofreader') {
+        const extra = errName === 'InvalidStateError'
+          ? t('Chrome 150+ expert component unavailable (check ≥22 GB free disk, standard non-Incognito profile, and chrome://components).', 'Componente experto de Chrome 150+ no disponible (verifica ≥22 GB libres, perfil normal sin Incógnito y chrome://components).')
+          : errName === 'NotAllowedError'
+            ? t('User activation expired or Permissions-Policy blocked — click Create Session directly.', 'Activación de usuario expirada o bloqueada por Permissions-Policy — pulsa Crear sesión directamente.')
+            : errName === 'NetworkError'
+              ? t('Component download interrupted — verify an unmetered Wi-Fi/Ethernet connection and retry.', 'Descarga del componente interrumpida — verifica conexión sin límite de datos y reintenta.')
+              : t('Proofreader is a Chrome 150+ English-only Developer Trial (always pass expectedInputLanguages: ["en"]). Enable flag & relaunch Chrome:', 'Proofreader es un Developer Trial solo inglés en Chrome 150+ (pasa siempre expectedInputLanguages: ["en"]). Activa el flag y reinicia Chrome:');
+        return `<div class="lc-mc-callout-body">
+          <span>⚠ ${esc(extra)}${errMsg ? ` <code>${esc(errName ? `${errName}: ${errMsg}` : errMsg)}</code>` : ''}</span>
+          <div class="lc-mc-callout-actions">
+            <button type="button" class="lc-mini-copy" data-copy="chrome://flags/#proofreader-api"><code data-original>chrome://flags/#proofreader-api</code> <span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+            <button type="button" class="lc-mini-copy" data-copy="chrome://on-device-internals"><code data-original>chrome://on-device-internals</code> <span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+            <a class="lc-mini-doc" href="${esc(spec.doc)}" target="_blank" rel="noreferrer">${t('Docs', 'Ver docs')} ↗</a>
+          </div>
+        </div>`;
+      }
+
+      if (spec.name === 'SemanticEmbedder') {
+        return `<div class="lc-mc-callout-body">
+          <span>⚠ ${t('Requires Chrome Canary 153+ with flag enabled and relaunch:', 'Requiere Chrome Canary 153+ con el flag activo y reinicio:')}${errMsg ? ` <code>${esc(errMsg)}</code>` : ''}</span>
+          <div class="lc-mc-callout-actions">
+            <button type="button" class="lc-mini-copy" data-copy="chrome://flags/#semantic-embedder-api"><code data-original>chrome://flags/#semantic-embedder-api</code> <span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+            <a class="lc-mini-doc" href="${esc(spec.doc)}" target="_blank" rel="noreferrer">${t('Explainer', 'Explainer')} ↗</a>
+          </div>
+        </div>`;
+      }
+
+      return `<div class="lc-mc-callout-body">
+        <span>⚠ ${esc(errName ? `${errName}: ${errMsg}` : errMsg)} — ${t('Inspect hardware/disk (≥22 GB) and broker state:', 'Inspecciona hardware/disco (≥22 GB) y estado del broker:')}</span>
+        <div class="lc-mc-callout-actions">
+          <button type="button" class="lc-mini-copy" data-copy="chrome://on-device-internals"><code data-original>chrome://on-device-internals</code> <span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+          <a class="lc-mini-doc" href="${esc(spec.doc)}" target="_blank" rel="noreferrer">${t('Docs', 'Ver docs')} ↗</a>
+        </div>
+      </div>`;
+    }
+
+    function renderBoard(animate = false) {
       const snap = conciergeMachine.getSnapshot();
       const verifiedApi = snap.context.lastVerifiedApi;
       const activeApi = snap.context.activeApi;
 
-      $('#board').innerHTML = currentRows.map(r => {
+      $('#board').innerHTML = currentRows.map((r, idx) => {
         const tone = stateTone(r.state);
         const disabled = ['unavailable', 'not exposed', 'unchecked'].includes(r.state) || Boolean(activeApi);
         const isVerified = verifiedApi === r.name && snap.state === 'session_verified';
         const isActive = activeApi === r.name && snap.state === 'preparing_session';
         const btnClass = tone === 'downloadable' ? 'lc-mc-btn-amber' : tone === 'downloading' ? 'lc-mc-btn-blue' : 'lc-mc-btn-dark';
-        return `<div class="item lc-mc-row ${isVerified ? 'is-verified' : ''} ${isActive ? 'is-active' : ''}" data-api="${r.name}">
-          <span class="lc-mc-code ${isVerified ? 'is-verified' : ''}" data-original>${r.code}</span>
-          <div class="lc-mc-row-main">
-            <div class="lc-mc-row-top">
-              <strong class="lc-mc-api-name" data-original>${r.name}</strong>
-              <span class="lc-mc-state-pill tone-${tone}" data-original>${esc(r.state)}</span>
-              ${isVerified ? `<span class="lc-mc-verified-tag">✓ ${t('Verified & released', 'Sesión verificada y liberada')}</span>` : ''}
+        const calloutHtml = buildRemediationHtml(r, r.state, null);
+
+        return `<div class="item lc-mc-row ${animate ? 'lc-mc-reveal' : ''} ${isVerified ? 'is-verified' : ''} ${isActive ? 'is-active' : ''}" data-api="${r.name}" style="--lc-row-idx:${idx}">
+          <div class="lc-mc-row-header">
+            <span class="lc-mc-code ${isVerified ? 'is-verified' : ''}" data-original>${r.code}</span>
+            <div class="lc-mc-row-main">
+              <div class="lc-mc-row-top">
+                <strong class="lc-mc-api-name" data-original>${r.name}</strong>
+                <span class="lc-mc-state-pill tone-${tone}" data-row-state="${r.name}" data-original>${esc(r.state)}</span>
+                <span class="lc-mc-channel-tag" data-original>${esc(r.channel)}</span>
+                <span class="lc-mc-verified-tag" data-row-verified="${r.name}" ${isVerified ? '' : 'hidden'}>✓ ${t('Verified & released', 'Sesión verificada y liberada')}</span>
+              </div>
+              <div class="lc-mc-row-meta">
+                <span class="lc-mc-hint" data-row-hint="${r.name}">${esc(stateHint(r.state, r.name))}</span>
+                <code class="lc-mc-opts">opts: ${esc(r.displayOpts)}</code>
+              </div>
             </div>
-            <div class="lc-mc-row-meta">
-              <span class="lc-mc-hint">${esc(stateHint(r.state))}</span>
-              <code class="lc-mc-opts">opts: ${esc(r.displayOpts)}</code>
+            <button type="button" class="lc-mc-prepare-btn ${btnClass}" data-prepare="${r.name}" ${disabled ? 'disabled' : ''}>${t('Create Session', 'Crear sesión')}</button>
+          </div>
+
+          <div class="lc-mc-row-progress" data-row-progress="${r.name}" data-phase="${isVerified ? 'ready' : 'idle'}" ${isVerified || isActive ? '' : 'hidden'}>
+            <div class="lc-mc-row-progress-head">
+              <span data-row-progress-text>${isVerified ? formatProgressStage('ready', 100, 1) : formatProgressStage('starting', 0, 0)}</span>
+              <div class="lc-mc-row-progress-right">
+                <code data-row-progress-loaded data-original>${isVerified ? 'e.loaded: 1.00' : 'e.loaded: 0.00'}</code>
+                <button type="button" class="secondary lc-mc-row-abort" data-row-abort="${r.name}" ${isActive ? '' : 'hidden'}>${t('Cancel', 'Cancelar')}</button>
+              </div>
+            </div>
+            <div class="lc-mc-track">
+              <span class="lc-mc-fill ${isVerified ? 'is-ready' : ''}" data-row-progress-fill style="width:${isVerified ? '100%' : '0%'}"></span>
             </div>
           </div>
-          <button type="button" class="lc-mc-prepare-btn ${btnClass}" data-prepare="${r.name}" ${disabled ? 'disabled' : ''}>${t('Create Session', 'Crear sesión')}</button>
+
+          <div class="lc-mc-row-callout" data-row-callout="${r.name}" ${calloutHtml ? '' : 'hidden'}>${calloutHtml}</div>
         </div>`;
       }).join('');
 
       $$('[data-prepare]').forEach(btn => {
         btn.addEventListener('click', () => prepareSession(btn));
+      });
+      $$('[data-row-abort]').forEach(btn => {
+        btn.addEventListener('click', () => prepController?.abort());
+      });
+    }
+
+    function syncRowInPlace(apiName, { phase, pct, ratio, isActive, isVerified, state, err }) {
+      const row = $(`[data-api="${apiName}"]`);
+      if (!row) return;
+      row.classList.toggle('is-active', Boolean(isActive));
+      row.classList.toggle('is-verified', Boolean(isVerified));
+      const codeEl = row.querySelector('.lc-mc-code');
+      if (codeEl) codeEl.classList.toggle('is-verified', Boolean(isVerified));
+
+      if (state) {
+        const tone = stateTone(state);
+        const pill = row.querySelector(`[data-row-state="${apiName}"]`);
+        if (pill) {
+          pill.textContent = state;
+          pill.className = `lc-mc-state-pill tone-${tone}`;
+        }
+        const hint = row.querySelector(`[data-row-hint="${apiName}"]`);
+        if (hint) hint.textContent = stateHint(state, apiName);
+      }
+
+      const verifiedTag = row.querySelector(`[data-row-verified="${apiName}"]`);
+      if (verifiedTag) verifiedTag.hidden = !isVerified;
+
+      const progWrap = row.querySelector(`[data-row-progress="${apiName}"]`);
+      if (progWrap && phase) {
+        const showProg = phase !== 'idle';
+        progWrap.hidden = !showProg;
+        progWrap.dataset.phase = phase;
+        const textEl = progWrap.querySelector('[data-row-progress-text]');
+        const loadedEl = progWrap.querySelector('[data-row-progress-loaded]');
+        const fillEl = progWrap.querySelector('[data-row-progress-fill]');
+        const abortEl = progWrap.querySelector(`[data-row-abort="${apiName}"]`);
+        const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+        const safeRatio = Math.max(0, Math.min(1, Number(ratio) || 0));
+        if (textEl) textEl.textContent = formatProgressStage(phase, safePct, safeRatio);
+        if (loadedEl) loadedEl.textContent = `e.loaded: ${safeRatio.toFixed(2)}`;
+        if (fillEl) {
+          fillEl.classList.toggle('is-shimmer', phase === 'starting');
+          fillEl.classList.toggle('is-loading', phase === 'loading');
+          fillEl.classList.toggle('is-ready', phase === 'ready');
+          fillEl.classList.toggle('is-error', phase === 'error' || phase === 'aborted');
+          fillEl.style.width = phase === 'starting' ? '100%' : `${safePct}%`;
+        }
+        if (abortEl) abortEl.hidden = !isActive;
+      }
+
+      if (err !== undefined) {
+        const spec = API_SPECS.find(s => s.name === apiName);
+        const calloutEl = row.querySelector(`[data-row-callout="${apiName}"]`);
+        if (calloutEl && spec) {
+          const rowState = currentRows.find(r => r.name === apiName)?.state || 'unavailable';
+          const html = buildRemediationHtml(spec, rowState, err);
+          calloutEl.innerHTML = html;
+          calloutEl.hidden = !html;
+        }
+      }
+    }
+
+    function syncBoardButtonsDisabled(busy) {
+      $$('[data-prepare]').forEach(b => {
+        const apiName = b.dataset.prepare;
+        const row = currentRows.find(r => r.name === apiName);
+        const ineligible = !row || ['unavailable', 'not exposed', 'unchecked'].includes(row.state);
+        b.disabled = Boolean(busy) || ineligible;
       });
     }
 
@@ -341,23 +727,27 @@
         activeCard.classList.toggle('is-verified', leaks === 0 && pool.createdTotal > 0);
         activeCard.classList.toggle('is-busy', leaks > 0);
       }
-      if (pool.downloadPercent !== null && conciergeMachine.getState() === 'preparing_session') {
-        updateProgressUI(pool.downloadPercent, `${(pool.downloadPercent / 100).toFixed(2)}`);
-      }
     }
 
-    function updateProgressUI(pct, loadedLabel) {
-      const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    function updatePassProgressUI(phase, pct, ratio) {
+      const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      const safeRatio = ratio === null || ratio === undefined ? null : Math.max(0, Math.min(1, Number(ratio) || 0));
+      const box = $('#mc-progress-box');
       const bar = $('#mc-progress');
-      if (bar) bar.value = clamped;
-      if ($('#mc-progress-label')) {
-        $('#mc-progress-label').textContent = clamped === 0 && conciergeMachine.getState() === 'idle'
-          ? t('0% (idle)', '0% (inactivo)')
-          : `${clamped}% ${clamped === 100 ? t('completed', 'completado') : ''}`.trim();
+      const fill = $('#mc-progress-fill');
+      const label = $('#mc-progress-label');
+      const loaded = $('#mc-progress-loaded');
+      if (box) box.dataset.phase = phase;
+      if (bar) bar.value = safePct;
+      if (fill) {
+        fill.classList.toggle('is-shimmer', phase === 'starting');
+        fill.classList.toggle('is-loading', phase === 'loading');
+        fill.classList.toggle('is-ready', phase === 'ready');
+        fill.classList.toggle('is-error', phase === 'error' || phase === 'aborted');
+        fill.style.width = phase === 'starting' ? '100%' : `${safePct}%`;
       }
-      if ($('#mc-progress-loaded') && loadedLabel) {
-        $('#mc-progress-loaded').textContent = `e.loaded: ${loadedLabel} · monitor(m)`;
-      }
+      if (label) label.textContent = formatProgressStage(phase, safePct, safeRatio ?? 0);
+      if (loaded) loaded.textContent = safeRatio === null ? 'e.loaded: — · monitor(m)' : `e.loaded: ${safeRatio.toFixed(2)} · monitor(m)`;
     }
 
     function syncConciergeUI(snap) {
@@ -405,7 +795,7 @@
       if (receipt) receipt.classList.toggle('is-verified', state === 'session_verified');
 
       const steps = $$('#mc-steps li');
-      const doneUpTo = state === 'session_verified' ? 4 : state === 'preparing_session' ? 2 : state === 'ready' ? 1 : 0;
+      const doneUpTo = state === 'session_verified' ? 4 : state === 'preparing_session' ? 1 : state === 'ready' ? 1 : 0;
       steps.forEach((li, idx) => {
         const n = idx + 1;
         li.classList.toggle('is-done', n <= doneUpTo);
@@ -413,11 +803,38 @@
       });
 
       if (state === 'session_verified') {
-        updateProgressUI(100, '1.00');
-      } else if (state === 'preparing_session' && context.downloadPercent !== null) {
-        updateProgressUI(context.downloadPercent, (context.downloadPercent / 100).toFixed(2));
+        updatePassProgressUI('ready', 100, 1);
+        if (context.lastVerifiedApi) {
+          syncRowInPlace(context.lastVerifiedApi, {
+            phase: 'ready',
+            pct: 100,
+            ratio: 1,
+            isActive: false,
+            isVerified: true,
+            err: null
+          });
+        }
+      } else if (state === 'preparing_session') {
+        const phase = context.downloadPhase || 'starting';
+        const pct = context.downloadPercent ?? 0;
+        const ratio = context.downloadRatio ?? 0;
+        updatePassProgressUI(phase, pct, ratio);
+        if (context.activeApi) {
+          syncRowInPlace(context.activeApi, {
+            phase,
+            pct,
+            ratio,
+            isActive: true,
+            isVerified: false,
+            err: null
+          });
+        }
+      } else if (state === 'aborted') {
+        updatePassProgressUI('aborted', context.downloadPercent ?? 0, context.downloadRatio ?? 0);
+      } else if (state === 'error') {
+        updatePassProgressUI('error', context.downloadPercent ?? 0, context.downloadRatio ?? 0);
       } else if (state === 'idle') {
-        updateProgressUI(0, '—');
+        updatePassProgressUI('idle', 0, null);
       }
 
       syncPoolUI();
@@ -428,41 +845,55 @@
       const name = btn.dataset.prepare;
       const spec = API_SPECS.find(s => s.name === name) || { name, opts: {} };
       const userActivated = Boolean(navigator.userActivation?.isActive);
-      const cachedState = conciergeMachine.getContext().statuses?.[name];
 
       prepController = new AbortController();
+      // Invoke withSession(..., { skipAvailabilityCheck: true }) synchronously inside click handler
+      // BEFORE any await so Chrome's transient userActivation is never lost (critical for Proofreader).
       conciergeMachine.send('PREPARE_SESSION', { api: name, userActivated });
-      btn.disabled = true;
-      updateProgressUI(0, '0.00');
-
-      if ((cachedState === 'downloadable' || cachedState === 'downloading') && !userActivated) {
-        status(`${name} requires an explicit user gesture to download.`, false);
-      }
+      syncBoardButtonsDisabled(true);
 
       try {
-        await withSession(name, spec.opts, async () => {
-          result(`${name} session created and released via destroy().`, 'Session lifecycle');
-        }, prepController.signal);
+        await withSession(
+          name,
+          spec.opts,
+          async () => {
+            result(`${name} session created and released via destroy().`, 'Session lifecycle');
+          },
+          prepController.signal,
+          {
+            skipAvailabilityCheck: true,
+            onProgress(info) {
+              conciergeMachine.send('DOWNLOAD_PROGRESS', info);
+            }
+          }
+        );
+
         conciergeMachine.send('SESSION_RELEASED');
         status(`${name} session created and released via destroy().`);
-        renderBoard();
+        triggerOneShot($('#mc-receipt'), 'lc-glow-release');
+        triggerOneShot($('#mc-kpi-active-card'), 'lc-glow-release');
+
+        // Re-check availability so 'downloadable' flips live to 'available' without tearing down buttons.
+        try {
+          const freshState = await available(name, spec.opts);
+          const rowRef = currentRows.find(r => r.name === name);
+          if (rowRef) rowRef.state = freshState;
+          conciergeMachine.send('UPDATE_STATUS', { api: name, state: freshState });
+          syncRowInPlace(name, { state: freshState, isActive: false, isVerified: true, phase: 'ready', pct: 100, ratio: 1, err: null });
+        } catch { /* keep last known row state */ }
       } catch (e) {
         if (e?.name === 'AbortError') {
           conciergeMachine.send('SESSION_ABORTED');
+          syncRowInPlace(name, { phase: 'aborted', pct: conciergeMachine.getContext().downloadPercent ?? 0, ratio: conciergeMachine.getContext().downloadRatio ?? 0, isActive: false, isVerified: false });
           status('Session preparation aborted via AbortController.', false);
         } else {
           conciergeMachine.send('SESSION_ERROR', e.message);
+          syncRowInPlace(name, { phase: 'error', pct: conciergeMachine.getContext().downloadPercent ?? 0, ratio: conciergeMachine.getContext().downloadRatio ?? 0, isActive: false, isVerified: false, err: e });
           status(e.message, true);
         }
-        renderBoard();
       } finally {
         prepController = null;
-        const currentBtn = $(`[data-prepare="${name}"]`);
-        if (currentBtn) {
-          const st = conciergeMachine.getContext().statuses?.[name];
-          currentBtn.disabled = ['unavailable', 'not exposed', 'unchecked'].includes(st);
-        }
-        btn.disabled = false;
+        syncBoardButtonsDisabled(false);
         const abortBtn = $('#mc-abort');
         if (abortBtn) abortBtn.disabled = true;
       }
@@ -482,7 +913,7 @@
         const statuses = Object.fromEntries(rows.map(r => [r.name, r.state]));
         const availableCount = rows.filter(r => !['unavailable', 'not exposed'].includes(r.state)).length;
         conciergeMachine.send('INSPECT_DONE', { statuses, availableCount });
-        renderBoard();
+        renderBoard(true);
         status('Availability check complete.');
       } catch (e) {
         conciergeMachine.send('INSPECT_FAIL', e.message);
@@ -494,24 +925,45 @@
     machines.get('ai-session-pool')?.subscribe(() => syncPoolUI());
     addEventListener('pagehide', () => prepController?.abort());
 
-    renderBoard();
+    renderBoard(false);
     syncConciergeUI(conciergeMachine.getSnapshot());
     run('#inspect', inspect);
   }
 
   /* =========================================================================
-     DEMO 02 · stream-garden — Dark Telemetry Oscilloscope Studio
+     DEMO 02 · stream-garden — Dark Telemetry Oscilloscope Studio (V2)
      ========================================================================= */
   if (id === 'stream-garden') {
     let controller = null;
     let rehearsalTimer = null;
     let waveSamples = [];
 
+    const streamDrawer = setupDrawerHtml({
+      themeClass: 'lc-setup-dark',
+      title: t('Quick Setup · Chrome Built-in AI (Prompt API)', 'Setup rápido · Chrome Built-in AI (Prompt API)'),
+      badge: t('Chrome 148+ Stable · 0 flags required', 'Chrome 148+ estable · 0 flags requeridos'),
+      intro: t(
+        'LanguageModel.promptStreaming() is stable in Chrome 148+ desktop with 0 flags (≥22 GB free disk). Use these diagnostic pages to inspect Gemini Nano status or try the Simulated stream in any browser.',
+        'LanguageModel.promptStreaming() es estable en Chrome 148+ de escritorio sin flags (≥22 GB libres). Usa estas páginas de diagnóstico para revisar Gemini Nano o prueba Simular stream en cualquier navegador.'
+      ),
+      flags: [
+        { value: 'chrome://on-device-internals', note: t('Broker State, eligibility & model size', 'Broker State, elegibilidad y tamaño del modelo') },
+        { value: 'chrome://components', note: t('Optimization Guide On Device Model', 'Componente Optimization Guide On Device Model') },
+        { value: 'chrome://flags/#prompt-api-sampling-mode', note: t('Optional samplingMode presets trial', 'Prueba opcional de presets samplingMode') }
+      ],
+      docs: [
+        { label: 'Prompt API', href: 'https://developer.chrome.com/docs/ai/prompt-api' },
+        { label: 'Session Management', href: 'https://developer.chrome.com/docs/ai/session-management' },
+        { label: "Do's & Don'ts", href: 'https://developer.chrome.com/docs/ai/built-in-ai-dos-donts' },
+        { label: t('Safe LLM Rendering', 'Renderizado seguro'), href: 'https://developer.chrome.com/docs/ai/render-llm-responses' }
+      ]
+    });
+
     app.innerHTML = `${fileBannerHtml()}
       <div class="lc-sg-led-bar full" aria-label="${t('Streaming telemetry status bar', 'Barra de telemetría de streaming')}">
         <div class="lc-sg-node">
           <span class="lc-sg-node-tag" data-original>SYS.NODE_02 // ${t('LIVE TELEMETRY', 'TELEMETRÍA EN DIRECTO')}</span>
-          <span class="lc-sg-node-sub" data-original>Chrome 148+ Built-in AI · LanguageModel.promptStreaming() · AsyncIterator</span>
+          <span class="lc-sg-node-sub" data-original>Chrome 148+ Built-in AI · LanguageModel.promptStreaming({ signal }) · AsyncIterator</span>
         </div>
         <div class="lc-sg-leds">
           <span id="sg-led-fsm" class="lc-sg-led tone-idle"><i aria-hidden="true"></i><code>FSM: idle</code></span>
@@ -519,6 +971,8 @@
           <span id="sg-led-sessions" class="lc-sg-led tone-ok"><i aria-hidden="true"></i><span>0 ${t('active sessions · 0 leaks', 'sesiones activas · 0 fugas')}</span></span>
         </div>
       </div>
+
+      ${streamDrawer}
 
       <section class="panel lc-sg-panel lc-sg-control-panel">
         <div class="lc-sg-panel-head">
@@ -605,7 +1059,9 @@
             <line x1="0" y1="42" x2="520" y2="42" class="lc-sg-grid-line is-mid" />
             <line x1="0" y1="63" x2="520" y2="63" class="lc-sg-grid-line" />
             <polyline id="sg-wave-line" class="lc-sg-wave-line" points="0,68 520,68" />
+            <polyline id="sg-wave-tail" class="lc-sg-wave-tail" points="" />
             <line id="sg-abort-marker" class="lc-sg-abort-marker" x1="-10" y1="6" x2="-10" y2="78" />
+            <circle id="sg-abort-dot" class="lc-sg-abort-dot" cx="-10" cy="68" r="4" />
           </svg>
         </div>
 
@@ -628,6 +1084,8 @@
           <p id="sg-hygiene-note" class="lc-sg-hygiene-note">${t('finally { session.destroy() } guarantees deterministic VRAM/RAM cleanup on completion, abort, or error.', 'finally { session.destroy() } garantiza la liberación determinista de VRAM/RAM al completar, abortar o fallar.')}</p>
         </div>
       </section>`;
+
+    bindCopyDelegation(app);
 
     const startRehearsal = {
       target: 'rehearsing',
@@ -671,24 +1129,29 @@
         aborted: { on: { START_REHEARSAL: startRehearsal, START_STREAM: startLive } },
         error: { on: { START_REHEARSAL: startRehearsal, START_STREAM: startLive } }
       },
-      onTransition(snap) {
+      onTransition(snap, meta) {
         const active = snap.state === 'rehearsing' || snap.state === 'streaming';
         $('#live').disabled = active;
         $('#rehearse').disabled = active;
         $('#cancel').disabled = !active;
         $('#result')?.setAttribute('aria-busy', active ? 'true' : 'false');
-        syncStreamUI(snap);
+        syncStreamUI(snap, meta);
       }
     });
 
     function drawWaveform(aborted = false) {
       const line = $('#sg-wave-line');
+      const tail = $('#sg-wave-tail');
       const marker = $('#sg-abort-marker');
+      const dot = $('#sg-abort-dot');
       if (!line || !marker) return;
       if (!waveSamples.length) {
         line.setAttribute('points', '0,68 520,68');
+        if (tail) tail.setAttribute('points', '');
         marker.setAttribute('x1', '-10');
         marker.setAttribute('x2', '-10');
+        marker.classList.remove('is-laser');
+        if (dot) dot.setAttribute('cx', '-10');
         return;
       }
       const maxPoints = 32;
@@ -704,12 +1167,20 @@
         lastX = Math.min(516, xBase + 5);
       });
       if (aborted) {
-        pts.push('520,68');
+        if (tail) tail.setAttribute('points', `${lastX},68 520,68`);
         marker.setAttribute('x1', String(lastX));
         marker.setAttribute('x2', String(lastX));
+        marker.classList.add('is-laser');
+        if (dot) {
+          dot.setAttribute('cx', String(lastX));
+          dot.setAttribute('cy', '68');
+        }
       } else {
+        if (tail) tail.setAttribute('points', '');
         marker.setAttribute('x1', '-10');
         marker.setAttribute('x2', '-10');
+        marker.classList.remove('is-laser');
+        if (dot) dot.setAttribute('cx', '-10');
       }
       line.setAttribute('points', pts.join(' '));
       line.classList.toggle('is-aborted', aborted);
@@ -758,7 +1229,7 @@
       }
     }
 
-    function syncStreamUI(snap) {
+    function syncStreamUI(snap, meta) {
       const { state, context } = snap;
       const active = state === 'streaming' || state === 'rehearsing';
       const aborted = state === 'aborted';
@@ -825,6 +1296,9 @@
 
       drawWaveform(aborted);
       syncStreamPoolUI(state);
+      if (meta && (meta.event === 'ABORT' || meta.event === 'COMPLETE')) {
+        triggerOneShot($('#sg-hygiene-card'), 'lc-pulse-freed');
+      }
     }
 
     const waitChunk = (ms, signal) => new Promise((resolve, reject) => {
@@ -904,7 +1378,7 @@
   }
 
   /* =========================================================================
-     DEMO 03 · iframe-passport — Swiss Blueprint Customs Border Control
+     DEMO 03 · iframe-passport — Swiss Blueprint Customs Border Control (V2)
      ========================================================================= */
   if (id === 'iframe-passport') {
     function computeTarget() {
@@ -925,6 +1399,27 @@
     }
 
     const preview = computeTarget();
+    const headerValue = `Permissions-Policy: language-model=(self "${preview.origin}")`;
+
+    const passportDrawer = setupDrawerHtml({
+      themeClass: 'lc-setup-blueprint',
+      title: t('Diagnostics & Official Permissions-Policy Docs', 'Diagnóstico y documentación oficial de Permissions-Policy'),
+      badge: t('Chrome 148+ Stable · Dual-Origin :8080 ⇄ :8081', 'Chrome 148+ estable · Doble origen :8080 ⇄ :8081'),
+      intro: t(
+        'Built-in AI defaults to Permissions-Policy: (self) — cross-origin iframes are denied until explicitly delegated. Run npm run serve locally to test real :8080 ⇄ :8081 origin isolation.',
+        'La IA integrada usa Permissions-Policy: (self) por defecto — los iframes de otro origen se deniegan hasta delegarlos. Ejecuta npm run serve para probar el aislamiento real :8080 ⇄ :8081.'
+      ),
+      flags: [
+        { value: 'npm run serve', note: t('Start local dual-origin server (:8080 & :8081)', 'Levantar servidor local de doble origen (:8080 y :8081)') },
+        { value: 'chrome://on-device-internals', note: t('Inspect on-device broker eligibility', 'Inspeccionar elegibilidad del broker local') },
+        { value: 'chrome://components', note: t('Verify Gemini Nano component status', 'Verificar componente Gemini Nano') }
+      ],
+      docs: [
+        { label: 'Permissions-Policy (MDN)', href: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy' },
+        { label: 'Prompt API (iframes)', href: 'https://developer.chrome.com/docs/ai/prompt-api' },
+        { label: "Do's & Don'ts", href: 'https://developer.chrome.com/docs/ai/built-in-ai-dos-donts' }
+      ]
+    });
 
     app.innerHTML = `${fileBannerHtml()}
       <div class="lc-ip-bridge full" aria-label="${t('Cross-origin bridge status', 'Estado del puente cross-origin')}">
@@ -934,6 +1429,8 @@
         </div>
         <span id="ip-fsm-pill" class="lc-ip-fsm-pill is-idle">FSM: idle</span>
       </div>
+
+      ${passportDrawer}
 
       <section class="panel lc-ip-panel lc-ip-host-panel">
         <div class="lc-ip-panel-top">
@@ -965,13 +1462,16 @@
         <div id="ip-markup-note" class="lc-ip-markup-note is-denied">⚠ ${t('Without allow="language-model" attribute', 'Sin atributo allow="language-model"')}</div>
 
         <div class="lc-ip-http-card">
-          <div class="lc-ip-http-title">${t('RECOMMENDED HOST HTTP HEADER', 'CABECERA HTTP RECOMENDADA EN EL HOST')}</div>
-          <code id="ip-http-header" data-original>Permissions-Policy: language-model=(self "${esc(preview.origin)}")</code>
+          <div class="lc-ip-http-head">
+            <span class="lc-ip-http-title">${t('RECOMMENDED HOST HTTP HEADER', 'CABECERA HTTP RECOMENDADA EN EL HOST')}</span>
+            <button type="button" class="lc-mini-copy" id="ip-copy-header" data-copy="${esc(headerValue)}"><span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+          </div>
+          <code id="ip-http-header" data-original>${esc(headerValue)}</code>
           <p class="lc-ip-http-desc">${t('Effective permission is the intersection of the parent HTTP header and the iframe allow attribute.', 'El permiso efectivo es la intersección entre la cabecera HTTP del host y el atributo allow del iframe.')}</p>
         </div>
       </section>
 
-      <div class="lc-ip-boundary" aria-hidden="true">
+      <div id="ip-boundary" class="lc-ip-boundary" aria-hidden="true">
         <span class="lc-ip-boundary-pill">${t('CROSS-ORIGIN BOUNDARY ⇄', 'FRONTERA CROSS-ORIGIN ⇄')}</span>
       </div>
 
@@ -1012,6 +1512,8 @@
           ${t('Principle of least privilege: LanguageModel existing in the parent document never auto-authorizes a cross-origin iframe.', 'Principio de menor privilegio: que LanguageModel exista en el documento padre no autoriza automáticamente a un iframe cross-origin.')}
         </div>
       </section>`;
+
+    bindCopyDelegation(app);
 
     const passportMachine = createMachine({
       id: 'iframe-passport',
@@ -1082,15 +1584,16 @@
           }
         }
       },
-      onTransition(snap) {
-        syncPassportUI(snap);
+      onTransition(snap, meta) {
+        syncPassportUI(snap, meta);
       }
     });
 
-    function syncMarkupPreview(delegated) {
+    function syncMarkupPreview(delegated, animateSweep = false) {
       const target = computeTarget();
       const allow = delegated ? 'language-model' : target.local ? '' : "language-model 'none'";
       $('#markup').textContent = `<iframe src="${target.href}"${allow ? ` allow="${allow}"` : ''}></iframe>`;
+      $('#markup').classList.toggle('is-delegated', delegated);
       const pill = $('#ip-delegation-pill');
       const card = $('#ip-toggle-card');
       const note = $('#ip-markup-note');
@@ -1105,15 +1608,22 @@
           : `⚠ ${t('Without allow="language-model" attribute', 'Sin atributo allow="language-model"')}`;
         note.className = `lc-ip-markup-note ${delegated ? 'is-allowed' : 'is-denied'}`;
       }
+      if (animateSweep) {
+        triggerOneShot($('#markup'), 'lc-sweep-allow');
+        triggerOneShot(note, 'lc-sweep-allow');
+      }
     }
 
-    function syncPassportUI(snap) {
+    function syncPassportUI(snap, meta) {
       const { state } = snap;
       const fsmPill = $('#ip-fsm-pill');
       if (fsmPill) {
         fsmPill.textContent = `FSM: ${state}`;
         fsmPill.className = `lc-ip-fsm-pill is-${state}`;
       }
+
+      const boundary = $('#ip-boundary');
+      if (boundary) boundary.classList.toggle('is-probing', state === 'probing');
 
       const guestPanel = $('#ip-guest-panel');
       const originBTag = $('#ip-origin-b-tag');
@@ -1146,6 +1656,9 @@
           stamp.textContent = t('AWAITING PROBE', 'ESPERANDO SONDA');
           stamp.className = 'lc-ip-stamp is-idle';
         }
+        if (meta && meta.event === 'REPORT' && (state === 'allowed' || state === 'denied')) {
+          triggerOneShot(stamp, 'lc-stamp-slam');
+        }
       }
       if (channelBar && channelState) {
         const verified = state === 'allowed' || state === 'denied';
@@ -1168,7 +1681,7 @@
 
     $('#delegate').addEventListener('change', () => {
       const delegated = $('#delegate').checked;
-      syncMarkupPreview(delegated);
+      syncMarkupPreview(delegated, true);
       passportMachine.send('TOGGLE_DELEGATE', delegated);
     });
 
@@ -1190,7 +1703,7 @@
       passportMachine.send('PROBE', { delegated, targetOrigin: target.origin });
       frame.src = target.href;
       $('#markup').textContent = `<iframe src="${target.href}"${allow ? ` allow="${allow}"` : ''}></iframe>`;
-      syncMarkupPreview(delegated);
+      syncMarkupPreview(delegated, false);
       status('Iframe probe loaded.');
     });
 
@@ -1202,7 +1715,7 @@
       passportMachine.send('REPORT', event.data);
     });
 
-    syncMarkupPreview(false);
+    syncMarkupPreview(false, false);
     syncPassportUI(passportMachine.getSnapshot());
   }
 })();

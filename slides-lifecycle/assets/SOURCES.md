@@ -11,8 +11,8 @@ English · [Español](SOURCES.es.md)
 
 ## Built-in AI Lifecycle Animations & Editorial Memes (`assets/lifecycle/`)
 
-- Looping architecture GIFs (`lifecycle-state-flow.gif`, `iframe-policy-boundary.gif`): original offline-ready vector animations authored in `slides-lifecycle/animations/` (`lifecycle-state-flow.html`, `iframe-policy-boundary.html`) and encoded for zero-network playback under `file://`.
-- Conference talk editorial memes (`meme-blind-create.jpg`, `meme-memory-leak.jpg`, `meme-iframe-blocked.jpg`, `meme-why-lifecycle.jpg`): original zero-text editorial illustrations created for this DevFest talk, paired with localized ES/EN HTML captions in `slides-lifecycle/talk.js`, `slides-lifecycle/full-talk.js`, and `slides-lifecycle/talk-en.js`.
+- Looping architecture GIFs (`local-llm-how-it-works.gif`, `lifecycle-state-flow.gif`, `iframe-policy-boundary.gif`): original offline-ready 4-beat vector animations authored in `slides-lifecycle/animations/` (`local-llm-how-it-works.html`, `lifecycle-state-flow.html`, `iframe-policy-boundary.html`) and encoded for zero-network playback under `file://` (`1280×720`, `loop=0`, `< 5 MB`).
+- Conference talk editorial memes (`meme-cloud-vs-local-ai.jpg`, `meme-blind-create.jpg`, `meme-memory-leak.jpg`, `meme-iframe-blocked.jpg`, `meme-why-lifecycle.jpg`): original zero-text editorial illustrations created for this DevFest talk, paired with localized ES/EN HTML captions in `slides-lifecycle/talk.js`, `slides-lifecycle/full-talk.js`, and `slides-lifecycle/talk-en.js`.
 
 ## Offline Vector QR Codes (`assets/qr/`)
 
@@ -20,4 +20,4 @@ All 8 vector SVG QR codes (`demo-model-concierge.svg`, `demo-stream-garden.svg`,
 
 ## Official Documentation References
 
-All API contracts, states, error types, and hardware requirements cited in the slides were verified against live Chrome for Developers documentation (CC-BY-4.0), W3C WebML Prompt API explainer, MDN Web Docs, and `@types/dom-chromium-ai` (see `TALK.sources` in `slides-lifecycle/talk.js`).
+All API contracts, flags (`chrome/browser/about_flags.cc`), states, error types, and hardware requirements cited in the slides were verified against live Chrome for Developers documentation (CC-BY-4.0), Chromium `main` source, W3C WebML Prompt API explainer, MDN Web Docs, and `@types/dom-chromium-ai` (see `TALK.sources` in `slides-lifecycle/talk.js`).

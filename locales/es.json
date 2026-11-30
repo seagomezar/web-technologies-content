@@ -701,5 +701,12 @@
   "Load iframe probe": "Cargar prueba de iframe",
   "Iframe probe loaded.": "Prueba de iframe cargada.",
   "Serve over HTTP (npm run serve) to test iframe policy.": "Sirve por HTTP (npm run serve) para probar la política del iframe.",
-  "Permissions-Policy probe": "Sonda de Permissions-Policy"
+  "Permissions-Policy probe": "Sonda de Permissions-Policy",
+  "Copy": "Copiar",
+  "✓ Copied": "✓ Copiado",
+  "Cancel": "Cancelar",
+  "Copy to clipboard": "Copiar al portapapeles",
+  "Model download progress": "Progreso de descarga del modelo",
+  "Flags & Docs": "Flags y Docs",
+  "OFFICIAL DOCS:": "DOCS OFICIALES:"
 }

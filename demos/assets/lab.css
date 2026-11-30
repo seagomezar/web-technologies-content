@@ -615,19 +615,162 @@ body.lc-probe-doc pre#result{margin:0;padding:10px 12px;background:#0f172a;color
 /* --- Embedded Slide Mode (body.is-embedded) for Lifecycle Demos --- */
 body[data-demo="model-concierge"].is-embedded header,
 body[data-demo="model-concierge"].is-embedded .intro,
-body[data-demo="model-concierge"].is-embedded details,
+body[data-demo="model-concierge"].is-embedded details:not(.lc-setup-drawer),
 body[data-demo="model-concierge"].is-embedded footer,
 body[data-demo="stream-garden"].is-embedded header,
 body[data-demo="stream-garden"].is-embedded .intro,
-body[data-demo="stream-garden"].is-embedded details,
+body[data-demo="stream-garden"].is-embedded details:not(.lc-setup-drawer),
 body[data-demo="stream-garden"].is-embedded footer,
 body[data-demo="iframe-passport"].is-embedded header,
 body[data-demo="iframe-passport"].is-embedded .intro,
-body[data-demo="iframe-passport"].is-embedded details,
+body[data-demo="iframe-passport"].is-embedded details:not(.lc-setup-drawer),
 body[data-demo="iframe-passport"].is-embedded footer{display:none}
 body[data-demo="model-concierge"].is-embedded main,
 body[data-demo="stream-garden"].is-embedded main,
 body[data-demo="iframe-passport"].is-embedded main{width:100%;max-width:none;padding:10px 14px;margin:0}
+
+/* ==========================================================================
+   Lifecycle V2 — Chrome Flags & Docs Setup Drawer, Per-API Inline Progress,
+   Remediation Callouts & 12 Microinteractions (Strictly Scoped .lc-*)
+   ========================================================================== */
+:root{--lc-dur-fast:140ms;--lc-ease-out:cubic-bezier(0.16,1,0.3,1)}
+
+/* Floating Copy Micro-Toast (below top-right language switcher so neither header nor cards overlap) */
+.lc-copy-toast{position:fixed;inset-block-start:82px;inset-inline-end:24px;z-index:70;padding:8px 14px;border-radius:10px;background:#0f172a;color:#6ee7b7;border:1.5px solid #10b981;box-shadow:0 8px 24px rgba(15,23,42,.28);font:700 12px/1.25 'Roboto Mono',monospace;max-width:min(420px,calc(100vw - 32px));text-align:left}
+.lc-copy-toast[hidden]{display:none}
+
+/* Shared Collapsible Chrome Setup Drawer */
+details.lc-setup-drawer{margin:0;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;overflow:hidden;min-width:0}
+.lc-setup-summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 16px;cursor:pointer;font-size:14px}
+.lc-setup-summary::-webkit-details-marker{display:none}
+.lc-setup-summary-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.lc-setup-icon{width:24px;height:24px;border-radius:7px;display:inline-grid;place-items:center;font-size:14px;background:#ecfdf5;color:#0f766e;border:1px solid #99f6e4;flex-shrink:0}
+.lc-setup-badge{font:700 11.5px/1.2 'Roboto Mono',monospace;padding:3px 9px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1}
+.lc-setup-toggle-hint{display:inline-flex;align-items:center;gap:6px;font:700 12px/1 'Roboto Mono',monospace;color:#0f766e;white-space:nowrap}
+.lc-setup-chevron{display:inline-block;transition:transform 220ms var(--lc-ease-out)}
+details.lc-setup-drawer[open] .lc-setup-chevron{transform:rotate(180deg)}
+.lc-setup-body{padding:0 16px 14px;display:flex;flex-direction:column;gap:12px;border-top:1px dashed #e2e8f0}
+.lc-setup-intro{margin:10px 0 0;font-size:13px;line-height:1.45;color:#475569}
+
+.lc-flag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:8px}
+button.lc-flag-pill{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 11px;border-radius:9px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12.5px;transition:border-color var(--lc-dur-fast) var(--lc-ease-out),background-color var(--lc-dur-fast) var(--lc-ease-out),transform var(--lc-dur-fast) var(--lc-ease-out)}
+button.lc-flag-pill:hover:not(:disabled){border-color:#0f766e;background:#f0fdfa;transform:translateY(-1px)}
+button.lc-flag-pill:active:not(:disabled){transform:translateY(1px)}
+button.lc-flag-pill[data-copied="true"]{border-color:#0f766e;background:#ecfdf5}
+.lc-flag-pill-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lc-flag-pill-main code{font-size:12px;font-weight:700;color:#0f172a;overflow-wrap:anywhere}
+.lc-flag-pill-main small{font-size:11.5px;color:#52525b;line-height:1.3}
+.lc-flag-copy-badge{font:700 11px/1 'Roboto Mono',monospace;padding:5px 9px;border-radius:7px;background:#fff;border:1px solid #cbd5e1;color:#18181b;white-space:nowrap;flex-shrink:0;transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease}
+button.lc-flag-pill[data-copied="true"] .lc-flag-copy-badge{background:#0f766e;border-color:#0f766e;color:#fff}
+
+.lc-docs-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #e2e8f0}
+.lc-docs-label{font:700 11px/1 'Roboto Mono',monospace;color:#64748b;letter-spacing:.05em}
+.lc-docs-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lc-doc-link{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#0f766e;font:700 12px/1.2 'Google Sans',Arial,sans-serif;text-decoration:none;transition:background-color var(--lc-dur-fast) ease,border-color var(--lc-dur-fast) ease}
+.lc-doc-link:hover{background:#f0fdfa;border-color:#0f766e}
+
+/* Theme Variant: Light Aviation (Demo 01) */
+details.lc-setup-light{border-color:#e4e2dc;border-left:4px solid #0f766e;box-shadow:0 2px 8px rgba(24,24,27,.04)}
+details.lc-setup-light .lc-setup-badge{background:#ecfdf5;border-color:#99f6e4;color:#115e59}
+
+/* Theme Variant: Dark Telemetry Studio (Demo 02) */
+details.lc-setup-dark{background:#0d1526;border:1.5px solid #1e3a5f;border-radius:6px;color:#e2e8f0}
+details.lc-setup-dark .lc-setup-icon{background:#082330;color:#22d3ee;border-color:#06b6d4}
+details.lc-setup-dark .lc-setup-badge{background:#052e23;border-color:#10b981;color:#6ee7b7}
+details.lc-setup-dark .lc-setup-toggle-hint{color:#22d3ee}
+details.lc-setup-dark .lc-setup-body{border-top-color:#1e293b}
+details.lc-setup-dark .lc-setup-intro{color:#94a3b8}
+details.lc-setup-dark button.lc-flag-pill{background:#09101e;border-color:#334155;color:#f8fafc;border-radius:6px}
+details.lc-setup-dark button.lc-flag-pill:hover:not(:disabled){border-color:#06b6d4;background:#0e2038}
+details.lc-setup-dark button.lc-flag-pill[data-copied="true"]{border-color:#10b981;background:#052e23}
+details.lc-setup-dark .lc-flag-pill-main code{color:#67e8f9}
+details.lc-setup-dark .lc-flag-pill-main small{color:#94a3b8}
+details.lc-setup-dark .lc-flag-copy-badge{background:#111827;border-color:#334155;color:#e2e8f0}
+details.lc-setup-dark button.lc-flag-pill[data-copied="true"] .lc-flag-copy-badge{background:#10b981;border-color:#10b981;color:#042f2e}
+details.lc-setup-dark .lc-docs-strip{border-top-color:#1e293b}
+details.lc-setup-dark .lc-docs-label{color:#64748b}
+details.lc-setup-dark .lc-doc-link{background:#111827;border-color:#334155;color:#67e8f9}
+details.lc-setup-dark .lc-doc-link:hover{background:#0e2a3a;border-color:#06b6d4}
+
+/* Theme Variant: Swiss Blueprint (Demo 03) */
+details.lc-setup-blueprint{border-color:#bfdbfe;border-left:4px solid #1d4ed8;border-radius:8px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+details.lc-setup-blueprint .lc-setup-icon{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+details.lc-setup-blueprint .lc-setup-badge{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+details.lc-setup-blueprint .lc-setup-toggle-hint{color:#1d4ed8}
+details.lc-setup-blueprint button.lc-flag-pill:hover:not(:disabled){border-color:#1d4ed8;background:#eff6ff}
+details.lc-setup-blueprint button.lc-flag-pill[data-copied="true"]{border-color:#15803d;background:#f0fdf4}
+details.lc-setup-blueprint button.lc-flag-pill[data-copied="true"] .lc-flag-copy-badge{background:#15803d;border-color:#15803d;color:#fff}
+details.lc-setup-blueprint .lc-doc-link{color:#1d4ed8;border-color:#bfdbfe;background:#f8fafc}
+details.lc-setup-blueprint .lc-doc-link:hover{background:#eff6ff;border-color:#1d4ed8}
+
+/* --- Demo 01 V2: Inline Per-API Progress, Shimmer, Remediation Callouts & Split-Flap --- */
+.lc-mc-row{flex-direction:column;align-items:stretch;gap:10px}
+.lc-mc-row-header{display:flex;align-items:center;gap:12px;min-width:0}
+.lc-mc-channel-tag{font:700 10.5px/1.1 'Roboto Mono',monospace;padding:2px 7px;border-radius:6px;background:#f4f4f5;border:1px solid #d4d4d8;color:#52525b}
+.lc-mc-verified-tag[hidden]{display:none}
+
+.lc-mc-row-progress{padding:9px 11px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;flex-direction:column;gap:6px}
+.lc-mc-row-progress[hidden]{display:none}
+.lc-mc-row-progress[data-phase="ready"]{background:#f0fdfa;border-color:#99f6e4}
+.lc-mc-row-progress[data-phase="loading"]{background:#eff6ff;border-color:#93c5fd}
+.lc-mc-row-progress[data-phase="error"],.lc-mc-row-progress[data-phase="aborted"]{background:#fef2f2;border-color:#fecaca}
+.lc-mc-row-progress-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#18181b}
+.lc-mc-row-progress-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lc-mc-row-progress-right code{font-size:11px;color:#52525b}
+button.secondary.lc-mc-row-abort{padding:3px 9px;font-size:11.5px;border-radius:7px;border:1.5px solid #dc2626;color:#dc2626;background:#fff}
+button.secondary.lc-mc-row-abort[hidden]{display:none}
+
+.lc-mc-track{height:9px;width:100%;border-radius:999px;background:#e7e5df;overflow:hidden;position:relative}
+.lc-mc-pass-track{height:10px}
+.lc-mc-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#2563eb 0%,#0f766e 100%);transition:width 200ms ease-out}
+.lc-mc-fill.is-shimmer{width:100%!important;background:repeating-linear-gradient(115deg,#dbeafe 0px,#dbeafe 14px,#2563eb 14px,#0f766e 28px);background-size:56px 100%;animation:lc-shimmer 1.2s linear infinite}
+.lc-mc-fill.is-loading{background:linear-gradient(90deg,#2563eb 0%,#0f766e 100%);animation:lc-loading-pulse 1.1s ease-in-out infinite}
+.lc-mc-fill.is-ready{background:#0f766e}
+.lc-mc-fill.is-error{background:#dc2626}
+
+.lc-mc-row-callout{padding:9px 11px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#78350f;font-size:12.5px;line-height:1.4}
+.lc-mc-row-callout[hidden]{display:none}
+.lc-mc-callout-body{display:flex;flex-direction:column;gap:7px}
+.lc-mc-callout-body code{background:rgba(255,255,255,.75);padding:1px 5px;border-radius:4px;font-size:11.5px;overflow-wrap:anywhere}
+.lc-mc-callout-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button.lc-mini-copy{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:700 11.5px/1.15 'Roboto Mono',monospace;min-block-size:26px}
+button.lc-mini-copy:hover:not(:disabled){border-color:#0f766e;background:#f0fdfa}
+button.lc-mini-copy[data-copied="true"]{border-color:#0f766e;background:#0f766e;color:#fff}
+button.lc-mini-copy[data-copied="true"] code{background:transparent;color:#fff}
+.lc-mini-doc{font:700 12px/1 'Google Sans',Arial,sans-serif;color:#0f766e;text-decoration:underline;padding:3px 4px}
+
+.lc-mc-reveal{animation:lc-split-flap 220ms var(--lc-ease-out) both;animation-delay:calc(var(--lc-row-idx,0) * 35ms)}
+.lc-glow-release{animation:lc-emerald-glow 750ms ease-out 1}
+
+/* --- Demo 02 V2: Heartbeat, Armed Kill Switch, Abort Laser & Memory-Freed Pulse --- */
+.lc-sg-led.tone-live i{animation:lc-heartbeat 1.2s ease-in-out infinite}
+button.secondary.lc-sg-kill:not(:disabled){animation:lc-kill-glow 1.2s ease-in-out infinite}
+.lc-sg-wave-line.is-aborted{stroke:#f59e0b}
+.lc-sg-wave-tail{fill:none;stroke:#334155;stroke-width:1.6;stroke-dasharray:3 4}
+.lc-sg-abort-marker.is-laser{transform-box:fill-box;transform-origin:top center;animation:lc-laser-drop 240ms var(--lc-ease-out) 1}
+.lc-sg-abort-dot{fill:#f43f5e}
+.lc-sg-hygiene.lc-pulse-freed{animation:lc-memory-freed 850ms ease-out 1}
+
+/* --- Demo 03 V2: Copyable HTTP Header, Allow Sweep, Boundary Pulse & Stamp Slam --- */
+.lc-ip-http-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.lc-ip-code.is-delegated{border-color:#15803d;box-shadow:inset 3px 0 0 #10b981}
+.lc-sweep-allow{animation:lc-allow-sweep 320ms ease-out 1}
+.lc-ip-boundary.is-probing::before{border-color:#1d4ed8;animation:lc-boundary-pulse 650ms ease-in-out infinite}
+.lc-ip-boundary.is-probing .lc-ip-boundary-pill{border-color:#1d4ed8;background:#eff6ff;color:#1d4ed8}
+.lc-ip-stamp.lc-stamp-slam{animation:lc-stamp-slam 320ms cubic-bezier(0.34,1.56,0.64,1) 1}
+
+/* --- V2 Microinteraction Keyframes --- */
+@keyframes lc-shimmer{from{background-position:0 0}to{background-position:56px 0}}
+@keyframes lc-loading-pulse{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes lc-split-flap{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lc-emerald-glow{0%{box-shadow:0 0 0 0 rgba(15,118,110,.45)}70%{box-shadow:0 0 0 10px rgba(15,118,110,0)}100%{box-shadow:0 0 0 0 rgba(15,118,110,0)}}
+@keyframes lc-heartbeat{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+@keyframes lc-kill-glow{0%,100%{box-shadow:0 0 12px rgba(225,29,72,.35)}50%{box-shadow:0 0 26px rgba(244,63,94,.65)}}
+@keyframes lc-laser-drop{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes lc-memory-freed{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}75%{box-shadow:0 0 0 12px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+@keyframes lc-allow-sweep{0%{box-shadow:0 0 0 3px rgba(16,185,129,.45)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+@keyframes lc-boundary-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes lc-stamp-slam{0%{opacity:0;transform:scale(1.34) rotate(-8deg)}100%{opacity:1;transform:scale(1) rotate(-2deg)}}
 
 /* --- Responsive Mobile (<= 900px, including 390px Playwright check) --- */
 @media(max-width:900px){
@@ -639,14 +782,21 @@ body[data-demo="iframe-passport"].is-embedded main{width:100%;max-width:none;pad
   .lc-ip-boundary-pill{writing-mode:horizontal-tb;transform:none;padding:4px 12px}
 }
 @media(max-width:600px){
-  .lc-mc-row{flex-wrap:wrap}
+  .lc-mc-row-header{flex-wrap:wrap}
   .lc-mc-prepare-btn{width:100%}
   .lc-mc-chip{white-space:normal}
+  .lc-flag-grid{grid-template-columns:1fr}
   .lc-sg-mode-actions,.lc-sg-topo-grid,.lc-sg-meters{grid-template-columns:1fr}
   .lc-mc-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .lc-mc-kpi strong{font-size:15px}
   .lc-ip-stamp{transform:none;width:100%}
 }
+@media(prefers-reduced-motion:reduce){
+  .lc-mc-fill.is-shimmer,.lc-mc-fill.is-loading,.lc-mc-reveal,.lc-glow-release,
+  .lc-sg-led.tone-live i,button.secondary.lc-sg-kill:not(:disabled),.lc-sg-abort-marker.is-laser,
+  .lc-sg-hygiene.lc-pulse-freed,.lc-sweep-allow,.lc-ip-boundary.is-probing::before,
+  .lc-ip-stamp.lc-stamp-slam{animation:none!important}
+}
 @media(forced-colors:active){
-  .lc-mc-row.is-verified,.lc-sg-hygiene,.lc-ip-stamp,.lc-ip-toggle-card.is-delegated{outline:2px solid Highlight;outline-offset:-2px}
+  .lc-mc-row.is-verified,.lc-sg-hygiene,.lc-ip-stamp,.lc-ip-toggle-card.is-delegated,button.lc-flag-pill[data-copied="true"]{outline:2px solid Highlight;outline-offset:-2px}
 }

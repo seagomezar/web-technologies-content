@@ -206,6 +206,7 @@
           CREATE_START: { target: 'creating', assign: (_, apiName) => ({ lastApi: apiName }) },
           DOWNLOAD_PROGRESS: { target: 'creating', assign: (_, pct) => ({ downloadPercent: pct }) },
           SESSION_OPEN: { target: 'active', assign: ctx => ({ activeCount: ctx.activeCount + 1, createdTotal: ctx.createdTotal + 1, downloadPercent: 100 }) },
+          PAGEHIDE_CLEANUP: { target: 'idle', assign: (ctx, releasedCount) => ({ activeCount: 0, destroyedTotal: ctx.destroyedTotal + (releasedCount || 0) }) },
           CREATE_ERROR: [
             { target: 'active', guard: ctx => ctx.activeCount > 0, assign: (_, err) => ({ lastError: err }) },
             { target: 'error', assign: (_, err) => ({ lastError: err }) }
@@ -234,32 +235,63 @@
     }
   });
 
+  function normalizeProgressEvent(e) {
+    const loaded = Number(e?.loaded);
+    const total = Number(e?.total);
+    let ratio = 0;
+    if (Number.isFinite(loaded) && loaded >= 0) {
+      if (Number.isFinite(total) && total > 0) ratio = loaded / total;
+      else ratio = loaded > 1 && loaded <= 100 ? loaded / 100 : loaded;
+    }
+    ratio = Math.max(0, Math.min(1, ratio));
+    const pct = ratio > 0 && ratio < 0.01 ? 1 : Math.round(ratio * 100);
+    const phase = ratio <= 0 ? 'starting' : ratio >= 1 ? 'ready' : ratio >= 0.89 ? 'loading' : 'downloading';
+    return { ratio, pct, loaded: Number.isFinite(loaded) ? loaded : 0, total: Number.isFinite(total) ? total : 1, phase };
+  }
+
+  let pageClosing = false;
+
   async function available(name, options = {}) {
     const api = globalThis[name];
     if (!api || typeof api.availability !== 'function') return 'not exposed';
     return api.availability({ ...nativeOptions[name], ...options });
   }
 
-  async function create(name, options = {}, signal) {
+  async function create(name, options = {}, signal, hooks = {}) {
     sessionPool.send('CREATE_START', name);
     try {
+      if (pageClosing || signal?.aborted) {
+        throw new DOMException('Session creation aborted.', 'AbortError');
+      }
       const api = globalThis[name];
       if (!api || typeof api.create !== 'function') throw new Error(`${name} is not exposed in this browser.`);
       const opts = { ...nativeOptions[name], ...options };
-      const state = await api.availability(opts);
-      if (state === 'unavailable') throw new Error(`${name} reports unavailable for these options.`);
-      status(`${name}: ${state}. Creating session…`);
-      const session = await api.create({
-        ...opts,
-        ...(signal ? { signal } : {}),
-        monitor(m) {
-          m.addEventListener('downloadprogress', e => {
-            const pct = Math.round(e.loaded * 100);
-            sessionPool.send('DOWNLOAD_PROGRESS', pct);
-            status(`${name} download: ${pct}%.`);
-          });
-        }
-      });
+      const monitor = m => {
+        m.addEventListener('downloadprogress', e => {
+          const info = normalizeProgressEvent(e);
+          sessionPool.send('DOWNLOAD_PROGRESS', info.pct);
+          hooks.onProgress?.(info, e);
+          const displayPct = info.ratio > 0 && info.ratio < 0.01 ? '<1%' : `${info.pct}%`;
+          status(info.phase === 'loading'
+            ? `${name} model download: ${displayPct}.`
+            : `${name} model download: ${displayPct}.`);
+        });
+      };
+      let createPromise;
+      if (hooks.skipAvailabilityCheck) {
+        status(`${name}: creating session…`);
+        createPromise = api.create({ ...opts, ...(signal ? { signal } : {}), monitor });
+      } else {
+        const state = await api.availability(opts);
+        if (state === 'unavailable') throw new Error(`${name} reports unavailable for these options.`);
+        status(`${name}: ${state}. Creating session…`);
+        createPromise = api.create({ ...opts, ...(signal ? { signal } : {}), monitor });
+      }
+      const session = await createPromise;
+      if (pageClosing || signal?.aborted) {
+        session.destroy?.();
+        throw new DOMException('Session creation aborted.', 'AbortError');
+      }
       sessionPool.send('SESSION_OPEN');
       status(`${name} session active.`);
       return session;
@@ -270,8 +302,8 @@
   }
 
   const sessions = new Set();
-  async function withSession(name, options, callback, signal) {
-    const session = await create(name, options, signal);
+  async function withSession(name, options, callback, signal, hooks = {}) {
+    const session = await create(name, options, signal, hooks);
     sessions.add(session);
     try {
       return await callback(session);
@@ -282,13 +314,14 @@
   }
 
   addEventListener('pagehide', () => {
+    pageClosing = true;
     let released = 0;
     for (const s of sessions) {
       s.destroy?.();
       released++;
     }
     sessions.clear();
-    if (released) sessionPool.send('PAGEHIDE_CLEANUP', released);
+    if (released || sessionPool.getState() === 'creating') sessionPool.send('PAGEHIDE_CLEANUP', released);
   });
 
   const prompt = (text, options = {}) => withSession('LanguageModel', {}, s => s.prompt(text, options));
@@ -320,6 +353,6 @@
   window.Lab = {
     $, $$, esc, id, topic, demo, app, status, panel, output, result, run,
     createMachine, bindMachine, machines, inspectMachines,
-    available, create, withSession, prompt, words, overlap, cosine, download
+    available, create, withSession, normalizeProgressEvent, prompt, words, overlap, cosine, download
   };
 })();

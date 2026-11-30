@@ -11,8 +11,8 @@
 
 ## Animaciones e ilustraciones editoriales (`assets/lifecycle/`)
 
-- GIFs animados en bucle (`lifecycle-state-flow.gif`, `iframe-policy-boundary.gif`): animaciones vectoriales originales construidas en `slides-lifecycle/animations/` (`lifecycle-state-flow.html`, `iframe-policy-boundary.html`) y renderizadas localmente para funcionar 100% sin conexión bajo `file://`.
-- Ilustraciones editoriales sin texto (`meme-blind-create.jpg`, `meme-memory-leak.jpg`, `meme-iframe-blocked.jpg`, `meme-why-lifecycle.jpg`): ilustraciones originales generadas para esta charla de DevFest, acompañadas de subtítulos HTML bilingües en `slides-lifecycle/talk.js`, `slides-lifecycle/full-talk.js` y `slides-lifecycle/talk-en.js`.
+- GIFs animados en bucle (`local-llm-how-it-works.gif`, `lifecycle-state-flow.gif`, `iframe-policy-boundary.gif`): animaciones vectoriales originales de 4 tiempos construidas en `slides-lifecycle/animations/` (`local-llm-how-it-works.html`, `lifecycle-state-flow.html`, `iframe-policy-boundary.html`) y renderizadas localmente para funcionar 100% sin conexión bajo `file://` (`1280×720`, `loop=0`, `< 5 MB`).
+- Ilustraciones editoriales sin texto (`meme-cloud-vs-local-ai.jpg`, `meme-blind-create.jpg`, `meme-memory-leak.jpg`, `meme-iframe-blocked.jpg`, `meme-why-lifecycle.jpg`): ilustraciones originales generadas para esta charla de DevFest, acompañadas de subtítulos HTML bilingües en `slides-lifecycle/talk.js`, `slides-lifecycle/full-talk.js` y `slides-lifecycle/talk-en.js`.
 
 ## Códigos QR vectoriales sin conexión (`assets/qr/`)
 
@@ -20,4 +20,4 @@ Los 8 códigos QR vectoriales SVG (`demo-model-concierge.svg`, `demo-stream-gard
 
 ## Referencias de documentación oficial
 
-Todos los contratos de API, estados, tipos de error y requisitos de hardware citados en las diapositivas están verificados contra la documentación oficial de Chrome for Developers (CC-BY-4.0), la especificación W3C WebML Prompt API, MDN Web Docs y `@types/dom-chromium-ai` (listados en `TALK.sources` dentro de `slides-lifecycle/talk.js`).
+Todos los contratos de API, flags (`chrome/browser/about_flags.cc`), estados, tipos de error y requisitos de hardware citados en las diapositivas están verificados contra la documentación oficial de Chrome for Developers (CC-BY-4.0), código fuente de Chromium `main`, W3C WebML Prompt API, MDN Web Docs y `@types/dom-chromium-ai` (listados en `TALK.sources` dentro de `slides-lifecycle/talk.js`).

@@ -113,6 +113,37 @@
     if (mockLbl) mockLbl.textContent = `Boceto de apertura · ← → para navegar · ${city}`;
   }
 
+  let liveAnnouncer = document.querySelector('#copy-live');
+  if (!liveAnnouncer) {
+    liveAnnouncer = document.createElement('div');
+    liveAnnouncer.id = 'copy-live';
+    liveAnnouncer.className = 'sr-only';
+    liveAnnouncer.setAttribute('role', 'status');
+    liveAnnouncer.setAttribute('aria-live', 'polite');
+    document.body.append(liveAnnouncer);
+  }
+
+  function handleCopyPill(btn) {
+    const value = btn.dataset.copy || '';
+    if (!value) return;
+    const done = () => {
+      btn.dataset.copied = 'true';
+      const tag = btn.querySelector('.copy-tag');
+      if (tag) tag.textContent = es ? '✓ Copiado' : '✓ Copied';
+      if (liveAnnouncer) liveAnnouncer.textContent = es ? `Copiado: ${value}` : `Copied: ${value}`;
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        delete btn.dataset.copied;
+        if (tag) tag.textContent = es ? 'Copiar' : 'Copy';
+      }, 1800);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(value).then(done).catch(done);
+    } else {
+      done();
+    }
+  }
+
   let presenter = null, touchStartX = null, touchStartY = null;
   const seenCommands = new Set();
   let channel;
@@ -146,6 +177,11 @@
     const prefix = `${state.step + 1}/${total + 1}`;
     return `<div class="code-step-banner"><span class="step-index">${prefix}</span><span class="step-callout">${escape(callout || slide.builds[state.step - 1] || '')}</span></div>`;
   }
+  function copyButtonHtml(value, inline = false) {
+    const label = es ? 'Copiar' : 'Copy';
+    const aria = es ? `Copiar ${value}` : `Copy ${value}`;
+    return `<button type="button" class="copy-flag-pill${inline ? ' is-inline' : ''}" data-copy="${escape(value)}" aria-label="${escape(aria)}"><span class="copy-text">${escape(value)}</span><span class="copy-tag">${label}</span></button>`;
+  }
 
   function body(slide) {
     if (slide.kind === 'code') {
@@ -176,6 +212,10 @@
 
     const visualExtras = s => {
       let html = '';
+      if (s.snippet) {
+        const sn = s.snippet, req = sn.step ?? 0, pending = req > state.step, focus = sn.focus || [];
+        html += `<div class="visual-code-box ${req ? 'build' : ''} ${pending ? 'pending' : ''}" ${pending ? 'aria-hidden="true" inert' : ''}>${sn.label ? `<span class="visual-code-label">${escape(sn.label)}</span>` : ''}<pre class="visual-code"><code>${sn.code.split('\n').map((l, i) => `<span class="vc-line${focus.includes(i + 1) ? ' is-focused' : ''}">${codeLine(l)}</span>`).join('')}</code></pre></div>`;
+      }
       if (s.actionLink) {
         const al = s.actionLink, req = al.step ?? 0, pending = req > state.step;
         html += `<a class="visual-cta ${al.tone || 'blue'} ${req ? 'build' : ''} ${pending ? 'pending' : ''}" href="${I18N.url(al.href)}" target="_blank" rel="noopener" ${pending ? 'aria-hidden="true" tabindex="-1"' : ''}>${escape(al.label)} ↗</a>`;
@@ -190,7 +230,7 @@
         const pending = stepReq > state.step;
         return `<div class="visual-point ${p.color || 'blue'} ${stepReq ? 'build' : ''} ${pending ? 'pending' : ''}" ${pending ? 'aria-hidden="true" inert' : ''}><strong>${escape(p.title)}</strong><span>${escape(p.body)}</span></div>`;
       }).join('');
-      const denseClass = slide.actionLink ? ' is-dense' : '';
+      const denseClass = (slide.snippet || slide.actionLink) ? ' is-dense' : '';
       const splitBar = m.leftLabel && m.rightLabel ? `<div class="meme-split-bar"><span class="meme-pill left">${escape(m.leftLabel)}</span><span class="meme-pill right">${escape(m.rightLabel)}</span></div>` : '';
       const topBar = m.top ? `<div class="meme-caption meme-top">${escape(m.top)}</div>` : '';
       const bottomBar = m.bottom ? `<div class="meme-caption meme-bottom">${escape(m.bottom)}</div>` : '';
@@ -218,7 +258,10 @@
 
     if (slide.kind === 'diagram') {
       const singleLine = !String(slide.title || '').includes('<br');
-      return `<h2${singleLine ? ' class="single-line"' : ''}>${slide.title}</h2><p class="subhead">${slide.subtitle || ''}</p><div class="diagram-row">${slide.diagram.map((d, i) => `${i && d.arrow ? '<span class="arrow build ' + (d.step > state.step ? 'pending' : '') + '" aria-hidden="true">' + escape(d.arrow) + '</span>' : ''}<div class="diagram-card ${d.color}${d.code ? ' has-code' : ''}${d.items ? ' has-items' : ''} ${d.step ? 'build' : ''} ${d.step > state.step ? 'pending' : ''}" ${d.step > state.step ? 'aria-hidden="true" inert' : ''}><strong>${d.title}</strong>${d.body ? `<span class="diagram-label">${d.body}</span>` : ''}${d.items ? `<ul class="diagram-items">${d.items.map(it => `<li><span class="diagram-item-label">${escape(it.label)}</span><code>${escape(it.value)}</code></li>`).join('')}</ul>` : ''}${d.code ? `<pre class="diagram-code"><code>${d.code.split('\n').map(codeLine).join('\n')}</code></pre>` : ''}</div>`).join('')}</div>`;
+      const linksHtml = slide.links?.length
+        ? `<div class="diagram-links">${slide.linksLabel ? `<span class="diagram-links-label">${escape(slide.linksLabel)}</span>` : ''}${slide.links.map(l => `<a class="resource-pill" href="${escape(l.href)}" target="_blank" rel="noopener">${escape(l.label)} ↗</a>`).join('')}</div>`
+        : '';
+      return `<h2${singleLine ? ' class="single-line"' : ''}>${slide.title}</h2><p class="subhead">${slide.subtitle || ''}</p><div class="diagram-row">${slide.diagram.map((d, i) => `${i && d.arrow ? '<span class="arrow build ' + (d.step > state.step ? 'pending' : '') + '" aria-hidden="true">' + escape(d.arrow) + '</span>' : ''}<div class="diagram-card ${d.color}${d.code ? ' has-code' : ''}${d.items ? ' has-items' : ''} ${d.step ? 'build' : ''} ${d.step > state.step ? 'pending' : ''}" ${d.step > state.step ? 'aria-hidden="true" inert' : ''}><strong>${d.title}</strong>${d.body ? `<span class="diagram-label">${d.body}</span>` : ''}${d.items ? `<ul class="diagram-items">${d.items.map(it => `<li><span class="diagram-item-label">${escape(it.label)}</span>${it.copyable ? copyButtonHtml(it.value, false) : `<code>${escape(it.value)}</code>`}</li>`).join('')}</ul>` : ''}${d.code ? `<pre class="diagram-code"><code>${d.code.split('\n').map(codeLine).join('\n')}</code></pre>` : ''}</div>`).join('')}</div>${linksHtml}`;
     }
 
     if (slide.kind === 'demo') {
@@ -233,17 +276,28 @@
     }
 
     if (slide.kind === 'statement') {
+      const guards = slide.guardItems?.length
+        ? `<div class="guard-strip">${slide.guardItems.map((g, i) => `<span class="guard-chip ${['blue', 'yellow', 'green'][i % 3]}">${escape(g)}</span>`).join('')}</div>`
+        : '';
       const specs = slide.specs?.length ? `<dl class="spec-list">${slide.specs.map(s => `<div class="spec-row"><dt>${escape(s.term)}</dt><dd>${escape(s.detail)}</dd></div>`).join('')}</dl>` : '';
-      const demoCards = slide.demoCards?.length ? `<div class="demo-qr-grid">${slide.demoCards.map(d => `<div class="demo-qr-card ${d.tone || 'blue'}"><a class="demo-qr-link" href="${I18N.url(d.href)}" target="_blank" rel="noopener"><strong>${escape(d.title)} ↗</strong><span>${escape(d.sub)}</span></a><figure class="qr-box"><img src="${escape(d.qr)}" alt="QR · ${escape(d.title)}" width="112" height="112"></figure></div>`).join('')}</div>` : '';
-      const links = slide.links?.length ? `<div class="resource-links">${slide.links.map(l => `<a class="resource-pill" href="${I18N.url(l.href)}" target="_blank" rel="noopener">${escape(l.label)} ↗</a>`).join('')}</div>` : '';
-      return `<p class="eyebrow">${escape(slide.eyebrow || '')}</p><h1 class="compact">${slide.title}</h1><p class="subhead ${slide.builds.length ? 'build' : ''} ${state.step < 1 && slide.builds.length ? 'pending' : ''}"${state.step < 1 && slide.builds.length ? ' aria-hidden="true" inert' : ''}>${slide.subtitle}</p>${demoCards}${specs}${links}`;
+      const demoCards = slide.demoCards?.length ? `<div class="demo-qr-grid">${slide.demoCards.map(d => `<div class="demo-qr-card ${d.tone || 'blue'}"><a class="demo-qr-link" href="${I18N.url(d.href)}" target="_blank" rel="noopener"><strong>${escape(d.title)} ↗</strong><span>${escape(d.sub)}</span></a><figure class="qr-box"><img src="${escape(d.qr)}" alt="QR · ${escape(d.title)}" width="104" height="104"></figure></div>`).join('')}</div>` : '';
+      const copyPills = (slide.copyPills || []).map(v => copyButtonHtml(v, true)).join('');
+      const links = (slide.links?.length || copyPills)
+        ? `<div class="resource-links">${(slide.links || []).map(l => `<a class="resource-pill" href="${I18N.url(l.href)}" target="_blank" rel="noopener">${escape(l.label)} ↗</a>`).join('')}${copyPills}</div>`
+        : '';
+      return `<p class="eyebrow">${escape(slide.eyebrow || '')}</p><h1 class="compact">${slide.title}</h1><p class="subhead ${slide.builds.length ? 'build' : ''} ${state.step < 1 && slide.builds.length ? 'pending' : ''}"${state.step < 1 && slide.builds.length ? ' aria-hidden="true" inert' : ''}>${slide.subtitle}</p>${guards}${demoCards}${specs}${links}`;
     }
 
     if (slide.kind === 'qr-spotlight') {
       const q = slide.qrSpotlight || {};
       const displayUrl = q.displayUrl || String(q.href || '').replace(/^https?:\/\//, '');
       const footLabel = q.footLabel || displayUrl;
-      return `<div class="visual-copy"><p class="closing-pill">${escape(slide.eyebrow || '')}</p><h2>${slide.title}</h2>${slide.subtitle ? `<p class="subhead">${slide.subtitle}</p>` : ''}<a class="visual-cta ${q.tone || 'yellow'} visual-cta-lg" href="${escape(q.href || '#')}" target="_blank" rel="noopener">${escape(q.ctaLabel || (es ? 'Abrir enlace' : 'Open link'))} ↗</a><a class="visual-url-pill" href="${escape(q.href || '#')}" target="_blank" rel="noopener">${escape(displayUrl)}</a></div><div class="visual-stage"><a class="qr-spotlight-card" href="${escape(q.href || '#')}" target="_blank" rel="noopener"><div class="qr-spotlight-head">${escape(q.cardTitle || (es ? 'Escanea con tu cámara' : 'Scan with your camera'))}</div><div class="qr-spotlight-img"><img src="${escape(q.src || '')}" alt="QR · ${escape(clean(slide.title))}" width="410" height="410" loading="eager"></div><div class="qr-spotlight-foot">${escape(footLabel)}</div></a></div>`;
+      const revealStep = q.step ?? 0;
+      const pending = revealStep > state.step;
+      const thumbHtml = q.thumb
+        ? `<figure class="spotlight-thumb"><img src="${escape(q.thumb)}" alt="${escape(q.thumbAlt || clean(slide.title))}" loading="eager"></figure>`
+        : '';
+      return `<div class="visual-copy${q.thumb ? ' is-dense' : ''}"><p class="closing-pill">${escape(slide.eyebrow || '')}</p><h2>${slide.title}</h2>${slide.subtitle ? `<p class="subhead">${slide.subtitle}</p>` : ''}${thumbHtml}<a class="visual-cta ${q.tone || 'yellow'} visual-cta-lg ${revealStep ? 'build' : ''} ${pending ? 'pending' : ''}" href="${escape(q.href || '#')}" target="_blank" rel="noopener" ${pending ? 'aria-hidden="true" tabindex="-1"' : ''}>${escape(q.ctaLabel || (es ? 'Abrir enlace' : 'Open link'))} ↗</a><a class="visual-url-pill ${revealStep ? 'build' : ''} ${pending ? 'pending' : ''}" href="${escape(q.href || '#')}" target="_blank" rel="noopener" ${pending ? 'aria-hidden="true" tabindex="-1"' : ''}>${escape(displayUrl)}</a></div><div class="visual-stage"><a class="qr-spotlight-card ${revealStep ? 'build' : ''} ${pending ? 'pending' : ''}" href="${escape(q.href || '#')}" target="_blank" rel="noopener" ${pending ? 'aria-hidden="true" tabindex="-1"' : ''}><div class="qr-spotlight-head">${escape(q.cardTitle || (es ? 'Escanea con tu cámara' : 'Scan with your camera'))}</div><div class="qr-spotlight-img"><img src="${escape(q.src || '')}" alt="QR · ${escape(clean(slide.title))}" width="410" height="410" loading="eager"></div><div class="qr-spotlight-foot">${escape(footLabel)}</div></a></div>`;
     }
 
     if (slide.kind === 'quiz') {
@@ -452,6 +506,12 @@
   });
 
   viewport.addEventListener('click', event => {
+    const copyBtn = event.target.closest('.copy-flag-pill');
+    if (copyBtn) {
+      event.stopPropagation();
+      handleCopyPill(copyBtn);
+      return;
+    }
     if (event.target.closest('a,button,input,select,textarea,iframe')) return;
     if (window.getSelection?.()?.toString()) return;
     next();

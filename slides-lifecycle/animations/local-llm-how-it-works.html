@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Built-in AI — How Local Browser LLMs Work</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      if (p.get('hud') !== '1') {
+        document.documentElement.classList.add('hud-hidden');
+      }
+    })();
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Google Sans';
+      src: url('../assets/google-sans-400.ttf') format('truetype'),
+           url('../../slides/assets/google-sans-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Google Sans';
+      src: url('../assets/google-sans-700.ttf') format('truetype'),
+           url('../../slides/assets/google-sans-700.ttf') format('truetype');
+      font-weight: 700;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Roboto Mono';
+      src: url('../assets/roboto-mono-300.ttf') format('truetype'),
+           url('../../slides/assets/roboto-mono-300.ttf') format('truetype');
+      font-weight: 300;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Roboto Mono';
+      src: url('../assets/roboto-mono-400.ttf') format('truetype'),
+           url('../../slides/assets/roboto-mono-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: block;
+    }
+
+    :root {
+      --paper: #f0f0f0;
+      --surface: #ffffff;
+      --ink: #1e1e1e;
+      --blue: #4285f4;
+      --green: #34a853;
+      --red: #ea4335;
+      --yellow: #fbbc04;
+      --pastel-blue: #c3ecf6;
+      --pastel-green: #ccf6c5;
+      --pastel-red: #f8d8d8;
+      --pastel-yellow: #ffe7a5;
+      --font-sans: 'Google Sans', 'Segoe UI', Arial, sans-serif;
+      --font-mono: 'Roboto Mono', ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: var(--paper);
+      overflow: hidden;
+    }
+
+    svg#scene {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .lbl-sans {
+      font-family: var(--font-sans);
+      font-weight: 700;
+      fill: var(--ink);
+      letter-spacing: -0.02em;
+    }
+    .lbl-mono {
+      font-family: var(--font-mono);
+      font-weight: 400;
+      fill: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .lbl-badge {
+      font-family: var(--font-sans);
+      font-weight: 700;
+      fill: var(--ink);
+    }
+
+    .anim-el {
+      transition:
+        opacity 0.52s var(--ease),
+        transform 0.58s var(--ease),
+        fill 0.42s var(--ease),
+        stroke 0.42s var(--ease);
+    }
+
+    .stage[data-seek="instant"] .anim-el,
+    .stage[data-seek="instant"] .anim-el * {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    /* ===== TOP RAIL STEP DOTS ===== */
+    #rail-1-bg, #rail-2-bg, #rail-3-bg, #rail-4-bg { fill: #ffffff; }
+    #rail-1-txt, #rail-2-txt, #rail-3-txt, #rail-4-txt { fill: var(--ink); }
+
+    .stage[data-beat="1"] #rail-1-bg { fill: var(--blue); }
+    .stage[data-beat="1"] #rail-1-txt { fill: #ffffff; }
+
+    .stage[data-beat="2"] #rail-1-bg { fill: var(--pastel-green); }
+    .stage[data-beat="2"] #rail-2-bg { fill: var(--yellow); }
+
+    .stage[data-beat="3"] #rail-1-bg,
+    .stage[data-beat="3"] #rail-2-bg { fill: var(--pastel-green); }
+    .stage[data-beat="3"] #rail-3-bg { fill: var(--green); }
+    .stage[data-beat="3"] #rail-3-txt { fill: #ffffff; }
+
+    .stage[data-beat="4"] #rail-1-bg,
+    .stage[data-beat="4"] #rail-2-bg,
+    .stage[data-beat="4"] #rail-3-bg { fill: var(--pastel-green); }
+    .stage[data-beat="4"] #rail-4-bg { fill: var(--blue); }
+    .stage[data-beat="4"] #rail-4-txt { fill: #ffffff; }
+
+    /* Browser Tab Tint */
+    .stage[data-beat="1"] #active-tab-shape,
+    .stage[data-beat="1"] #tab-seam { fill: var(--pastel-blue); }
+    .stage[data-beat="1"] #tab-dot { fill: var(--blue); }
+
+    .stage[data-beat="2"] #active-tab-shape,
+    .stage[data-beat="2"] #tab-seam { fill: var(--pastel-yellow); }
+    .stage[data-beat="2"] #tab-dot { fill: var(--yellow); }
+
+    .stage[data-beat="3"] #active-tab-shape,
+    .stage[data-beat="3"] #tab-seam { fill: var(--pastel-green); }
+    .stage[data-beat="3"] #tab-dot { fill: var(--green); }
+
+    .stage[data-beat="4"] #active-tab-shape,
+    .stage[data-beat="4"] #tab-seam { fill: var(--pastel-blue); }
+    .stage[data-beat="4"] #tab-dot { fill: var(--blue); }
+
+    /* ===== BEAT LAYER SWITCHING ===== */
+    .beat-layer { opacity: 0; pointer-events: none; }
+    .stage[data-beat="1"] .only-b1 { opacity: 1; }
+    .stage[data-beat="2"] .only-b2 { opacity: 1; }
+    .stage[data-beat="3"] .only-b3 { opacity: 1; }
+    .stage[data-beat="4"] .only-b4 { opacity: 1; }
+
+    /* ===== LIVE PLAYBACK ANIMATIONS (always inside outer positioning <g>) ===== */
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 36; }
+      to   { stroke-dashoffset: 0; }
+    }
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50%      { transform: scale(1.06); opacity: 1; }
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50%      { transform: scale(1.24); opacity: 0.2; }
+    }
+    @keyframes clickTap {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      35%      { transform: translate(-4px, -4px) scale(0.92); }
+      65%      { transform: translate(0, 0) scale(1); }
+    }
+    @keyframes barFill {
+      0%   { transform: scaleX(0.08); }
+      62%  { transform: scaleX(1); }
+      100% { transform: scaleX(1); }
+    }
+    @keyframes floatChip {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-5px); }
+    }
+
+    .stage:not([data-seek="instant"]) .flow-dash {
+      animation: dashFlow 0.9s linear infinite;
+    }
+    .stage:not([data-seek="instant"]) .pulse-soft {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulseSoft 1.6s ease-in-out infinite;
+    }
+    .stage:not([data-seek="instant"]) .pulse-ring {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulseRing 1.45s ease-in-out infinite;
+    }
+    .stage[data-beat="2"]:not([data-seek="instant"]) .cursor-tap {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: clickTap 1.4s ease-in-out infinite;
+    }
+    .stage[data-beat="2"]:not([data-seek="instant"]) .dl-fill {
+      transform-origin: left center;
+      transform-box: fill-box;
+      animation: barFill 3.1s var(--ease) both;
+    }
+    .stage:not([data-seek="instant"]) .float-chip {
+      animation: floatChip 1.8s ease-in-out infinite;
+    }
+
+    /* Discreet optional beat dots HUD (hidden by default; toggle with H or ?hud=1) */
+    .hud {
+      position: absolute;
+      right: 22px;
+      bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      z-index: 10;
+    }
+    html.hud-hidden .hud { display: none !important; }
+    .hud-dots { display: flex; gap: 6px; align-items: center; }
+    .hud-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.8px solid var(--ink);
+      background: var(--paper);
+      cursor: pointer;
+      padding: 0;
+    }
+    .hud-dot[aria-current="true"] {
+      background: var(--blue);
+      transform: scale(1.15);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-el, .anim-el * {
+        transition-duration: 0.01ms !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage" data-beat="1">
+    <svg id="scene" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How local browser LLMs work with Chrome Built-in AI">
+      <defs>
+        <pattern id="paper-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+          <circle cx="12" cy="12" r="1.4" fill="#d4d4d4" />
+        </pattern>
+
+        <marker id="arrow-red" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#ea4335" />
+        </marker>
+        <marker id="arrow-blue" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#4285f4" />
+        </marker>
+        <marker id="arrow-green" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#34a853" />
+        </marker>
+        <marker id="arrow-amber" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#d99400" />
+        </marker>
+
+        <!-- Check Badge -->
+        <g id="check-badge">
+          <circle cx="0" cy="0" r="14" fill="#34a853" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M -6 0.5 L -1.5 5 L 6.5 -4.5" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+
+        <!-- Neural Sparkle AI Chip (Hero size) -->
+        <g id="icon-ai-chip">
+          <line x1="-38" y1="-14" x2="-28" y2="-14" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="-38" y1="0" x2="-28" y2="0" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="-38" y1="14" x2="-28" y2="14" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="28" y1="-14" x2="38" y2="-14" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="28" y1="0" x2="38" y2="0" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="28" y1="14" x2="38" y2="14" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="-14" y1="-38" x2="-14" y2="-28" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="0" y1="-38" x2="0" y2="-28" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="14" y1="-38" x2="14" y2="-28" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="-14" y1="28" x2="-14" y2="38" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="0" y1="28" x2="0" y2="38" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="14" y1="28" x2="14" y2="38" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <rect x="-28" y="-28" width="56" height="56" rx="12" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="3" />
+          <path d="M 0 -16 L 5 -5 L 16 0 L 5 5 L 0 16 L -5 5 L -16 0 L -5 -5 Z" fill="#4285f4" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" />
+        </g>
+
+        <!-- Cloud Icon -->
+        <g id="icon-cloud">
+          <path d="M -32 16 H 30 A 16 16 0 0 0 32 -16 A 22 22 0 0 0 -10 -22 A 18 18 0 0 0 -32 16 Z" fill="#f8d8d8" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+        </g>
+
+        <!-- Padlock Shield Icon -->
+        <g id="icon-privacy">
+          <path d="M 0 -18 L 15 -12 V 2 C 15 11, 8 17, 0 20 C -8 17, -15 11, -15 2 V -12 Z" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M -4 -1 V -5 A 4 4 0 0 1 4 -5 V -1" fill="none" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="-6" y="-1" width="12" height="9" rx="2" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.8" />
+        </g>
+
+        <!-- Database / Shared Cache Cylinder Icon -->
+        <g id="icon-cache">
+          <path d="M -20 -12 V 12 C -20 19, 20 19, 20 12 V -12" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.6" />
+          <ellipse cx="0" cy="-12" rx="20" ry="7" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" />
+          <path d="M -20 0 C -20 7, 20 7, 20 0" fill="none" stroke="#1e1e1e" stroke-width="2.2" />
+        </g>
+      </defs>
+
+      <!-- Paper Canvas Background -->
+      <rect x="0" y="0" width="1600" height="900" fill="#f0f0f0" />
+      <rect x="0" y="0" width="1600" height="900" fill="url(#paper-dots)" opacity="0.6" />
+
+      <!-- ================================================================ -->
+      <!-- MAIN BROWSER CHROME FRAME (PERSISTENT ANCHOR)                    -->
+      <!-- ================================================================ -->
+      <g id="browser-shell">
+        <rect x="44" y="34" width="1512" height="832" rx="26" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 70 34 H 1530 Q 1556 34 1556 60 V 104 H 44 V 60 Q 44 34 70 34 Z" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+
+        <!-- 4 Theme Dots -->
+        <circle cx="80" cy="69" r="8.5" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="106" cy="69" r="8.5" fill="#34a853" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="132" cy="69" r="8.5" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="158" cy="69" r="8.5" fill="#ea4335" stroke="#1e1e1e" stroke-width="2.2" />
+
+        <text x="188" y="77" text-anchor="start" font-size="24" class="lbl-sans">Browser</text>
+
+        <!-- Active Tab -->
+        <g id="open-tab">
+          <path id="active-tab-shape" class="anim-el" d="M 332 106 V 62 Q 332 48 346 48 H 542 Q 556 48 556 62 V 106 Z" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.8" stroke-linejoin="round" />
+          <rect id="tab-seam" class="anim-el" x="334" y="101" width="220" height="8" fill="#c3ecf6" />
+          <circle id="tab-dot" class="anim-el" cx="364" cy="76" r="7.5" fill="#4285f4" stroke="#1e1e1e" stroke-width="2" />
+          <text x="462" y="84" text-anchor="middle" font-size="21" class="lbl-mono">Built-in AI</text>
+        </g>
+
+        <!-- Minimalist URL Bar -->
+        <g transform="translate(580, 52)">
+          <rect x="0" y="0" width="424" height="34" rx="17" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M 20 16 V 12 A 5 5 0 0 1 30 12 V 16" fill="none" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="17" y="16" width="16" height="10" rx="2.5" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="1.8" />
+          <rect x="48" y="13" width="146" height="8" rx="4" fill="#d0d0d0" />
+          <rect x="206" y="13" width="84" height="8" rx="4" fill="#e4e4e4" />
+        </g>
+
+        <!-- 4-Step Visual Beat Progression Rail -->
+        <g id="beat-rail">
+          <line x1="1186" y1="69" x2="1486" y2="69" stroke="#1e1e1e" stroke-width="2.8" />
+          <g>
+            <circle id="rail-1-bg" class="anim-el" cx="1186" cy="69" r="19" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-1-txt" class="anim-el lbl-badge" x="1186" y="76" text-anchor="middle" font-size="20">1</text>
+          </g>
+          <g>
+            <circle id="rail-2-bg" class="anim-el" cx="1286" cy="69" r="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-2-txt" class="anim-el lbl-badge" x="1286" y="76" text-anchor="middle" font-size="20">2</text>
+          </g>
+          <g>
+            <circle id="rail-3-bg" class="anim-el" cx="1386" cy="69" r="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-3-txt" class="anim-el lbl-badge" x="1386" y="76" text-anchor="middle" font-size="20">3</text>
+          </g>
+          <g>
+            <circle id="rail-4-bg" class="anim-el" cx="1486" cy="69" r="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-4-txt" class="anim-el lbl-badge" x="1486" y="76" text-anchor="middle" font-size="20">4</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 1: CLOUD LLM vs. LOCAL BROWSER LLM                          -->
+      <!-- ================================================================ -->
+      <g id="beat-1-scene" class="anim-el beat-layer only-b1">
+        <!-- LEFT PANEL: Cloud LLM (Latency + Cost + Network round-trip) -->
+        <rect x="76" y="138" width="676" height="694" rx="24" fill="#fff5f5" stroke="#ea4335" stroke-width="3" />
+        <path d="M 100 138 H 728 Q 752 138 752 162 V 206 H 76 V 162 Q 76 138 100 138 Z" fill="#f8d8d8" stroke="#ea4335" stroke-width="3" stroke-linejoin="round" />
+        <text x="116" y="182" text-anchor="start" font-size="28" class="lbl-sans">Cloud LLM</text>
+
+        <!-- Remote Cloud Server Card -->
+        <rect x="220" y="236" width="388" height="148" rx="20" fill="#ffffff" stroke="#ea4335" stroke-width="2.8" />
+        <use href="#icon-cloud" transform="translate(310, 312) scale(1.1)" />
+        <!-- Server rack lines inside cloud -->
+        <rect x="382" y="274" width="184" height="32" rx="8" fill="#f8d8d8" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="404" cy="290" r="5" fill="#ea4335" />
+        <rect x="422" y="286" width="120" height="8" rx="4" fill="#1e1e1e" opacity="0.45" />
+        <rect x="382" y="318" width="184" height="32" rx="8" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="404" cy="334" r="5" fill="#fbbc04" />
+        <rect x="422" y="330" width="96" height="8" rx="4" fill="#1e1e1e" opacity="0.45" />
+
+        <!-- Round-trip network arrows (up & down) -->
+        <path d="M 358 614 V 394" fill="none" stroke="#ea4335" stroke-width="5.5" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-red)" />
+        <path d="M 470 388 V 608" fill="none" stroke="#ea4335" stroke-width="5.5" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-red)" />
+
+        <!-- Network friction pills: Latency + Cost -->
+        <g transform="translate(114, 466)">
+          <rect x="0" y="0" width="214" height="62" rx="31" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.8" />
+          <circle cx="38" cy="31" r="17" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M 38 22 V 31 L 45 35" fill="none" stroke="#ea4335" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="132" y="39" text-anchor="middle" font-size="24" class="lbl-mono">Latency</text>
+        </g>
+
+        <g transform="translate(502, 466)">
+          <rect x="0" y="0" width="210" height="62" rx="31" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.8" />
+          <circle cx="38" cy="31" r="17" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <circle cx="38" cy="31" r="8" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2" />
+          <text x="130" y="39" text-anchor="middle" font-size="24" class="lbl-mono">Cost</text>
+        </g>
+
+        <!-- Client Browser Card at bottom of Left Panel -->
+        <rect x="220" y="618" width="388" height="174" rx="20" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.8" />
+        <path d="M 240 618 H 588 Q 608 618 608 638 V 662 H 220 V 638 Q 220 618 240 618 Z" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2.6" />
+        <circle cx="246" cy="640" r="5" fill="#ea4335" stroke="#1e1e1e" stroke-width="1.5" />
+        <circle cx="264" cy="640" r="5" fill="#fbbc04" stroke="#1e1e1e" stroke-width="1.5" />
+        <circle cx="282" cy="640" r="5" fill="#34a853" stroke="#1e1e1e" stroke-width="1.5" />
+        <text x="414" y="726" text-anchor="middle" font-size="26" class="lbl-sans">Browser</text>
+        <rect x="336" y="742" width="156" height="32" rx="16" fill="#f8d8d8" stroke="#ea4335" stroke-width="2" />
+        <text x="414" y="764" text-anchor="middle" font-size="18" class="lbl-mono">Online</text>
+
+        <!-- CENTER VS BADGE -->
+        <g transform="translate(800, 485)">
+          <circle cx="0" cy="0" r="34" fill="#1e1e1e" stroke="#ffffff" stroke-width="4" />
+          <text x="0" y="9" text-anchor="middle" font-size="26" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">vs</text>
+        </g>
+
+        <!-- RIGHT PANEL: Built-in AI (Local inside Chrome, Private, Offline!) -->
+        <rect x="838" y="128" width="696" height="714" rx="28" fill="#ccf6c5" opacity="0.5" />
+        <rect x="848" y="138" width="676" height="694" rx="24" fill="#f3fcf1" stroke="#34a853" stroke-width="3.4" />
+        <path d="M 872 138 H 1500 Q 1524 138 1524 162 V 206 H 848 V 162 Q 848 138 872 138 Z" fill="#ccf6c5" stroke="#34a853" stroke-width="3.2" stroke-linejoin="round" />
+
+        <!-- Step 1 Badge inside hero header -->
+        <circle cx="888" cy="172" r="20" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.5" />
+        <text x="888" y="180" text-anchor="middle" font-size="22" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">1</text>
+        <text x="926" y="182" text-anchor="start" font-size="28" class="lbl-sans">Built-in AI</text>
+
+        <!-- On-Device Browser housing Gemini Nano directly inside! -->
+        <rect x="896" y="236" width="580" height="442" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 918 236 H 1454 Q 1476 236 1476 258 V 292 H 896 V 258 Q 896 236 918 236 Z" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.8" />
+        <circle cx="928" cy="264" r="6" fill="#4285f4" stroke="#1e1e1e" stroke-width="1.6" />
+        <circle cx="948" cy="264" r="6" fill="#34a853" stroke="#1e1e1e" stroke-width="1.6" />
+        <circle cx="968" cy="264" r="6" fill="#fbbc04" stroke="#1e1e1e" stroke-width="1.6" />
+        <text x="1002" y="272" text-anchor="start" font-size="23" class="lbl-sans">Chrome</text>
+
+        <!-- Glowing Gemini Nano Core tucked inside Chrome -->
+        <rect x="942" y="324" width="488" height="234" rx="20" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <g transform="translate(1186, 412)">
+          <g class="float-chip">
+            <circle cx="0" cy="0" r="60" fill="#ffffff" stroke="#4285f4" stroke-width="3" />
+            <use href="#icon-ai-chip" transform="scale(1.15)" />
+          </g>
+        </g>
+        <rect x="1054" y="492" width="264" height="48" rx="24" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="1186" y="525" text-anchor="middle" font-size="26" class="lbl-mono">Gemini Nano</text>
+
+        <!-- Instant zero-hop device arrows -->
+        <line x1="1186" y1="562" x2="1186" y2="604" stroke="#34a853" stroke-width="5" stroke-dasharray="8 4" class="flow-dash" marker-end="url(#arrow-green)" />
+        <rect x="1054" y="612" width="264" height="46" rx="23" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <use href="#check-badge" transform="translate(1086, 635) scale(0.85)" />
+        <text x="1202" y="643" text-anchor="middle" font-size="23" class="lbl-sans">On-Device</text>
+
+        <!-- Bottom 3 Pillars: Local · Private · Offline -->
+        <g transform="translate(888, 720)">
+          <rect x="0" y="0" width="182" height="64" rx="32" fill="#ffffff" stroke="#34a853" stroke-width="2.8" />
+          <use href="#check-badge" transform="translate(32, 32) scale(0.88)" />
+          <text x="112" y="41" text-anchor="middle" font-size="24" class="lbl-sans">Local</text>
+        </g>
+
+        <g transform="translate(1094, 720)">
+          <rect x="0" y="0" width="194" height="64" rx="32" fill="#ffffff" stroke="#34a853" stroke-width="2.8" />
+          <use href="#icon-privacy" transform="translate(34, 32) scale(0.95)" />
+          <text x="120" y="41" text-anchor="middle" font-size="24" class="lbl-sans">Private</text>
+        </g>
+
+        <g transform="translate(1312, 720)">
+          <rect x="0" y="0" width="182" height="64" rx="32" fill="#ffffff" stroke="#34a853" stroke-width="2.8" />
+          <g transform="translate(34, 32)">
+            <circle cx="0" cy="0" r="16" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+            <line x1="-10" y1="-10" x2="10" y2="10" stroke="#34a853" stroke-width="3" stroke-linecap="round" />
+          </g>
+          <text x="114" y="41" text-anchor="middle" font-size="24" class="lbl-sans">Offline</text>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 2: TINY JS BUNDLE (~2 KB) + CHROME-MANAGED 1x DOWNLOAD      -->
+      <!-- ================================================================ -->
+      <g id="beat-2-scene" class="anim-el beat-layer only-b2">
+        <!-- LEFT COLUMN: Web App ships only tiny JS (~2 KB) + User Click -->
+        <rect x="76" y="140" width="444" height="692" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 98 140 H 498 Q 520 140 520 162 V 206 H 76 V 162 Q 76 140 98 140 Z" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+        <text x="114" y="182" text-anchor="start" font-size="27" class="lbl-sans">Web App</text>
+
+        <!-- Tiny JS Bundle Card -->
+        <rect x="110" y="246" width="376" height="218" rx="20" fill="#f7fbfd" stroke="#4285f4" stroke-width="3" />
+        <g transform="translate(182, 355)">
+          <rect x="-36" y="-44" width="72" height="88" rx="12" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.8" />
+          <text x="0" y="10" text-anchor="middle" font-size="28" class="lbl-mono">JS</text>
+        </g>
+        <text x="348" y="334" text-anchor="middle" font-size="30" class="lbl-sans">Bundle</text>
+        <rect x="266" y="354" width="164" height="54" rx="27" fill="#ccf6c5" stroke="#34a853" stroke-width="2.8" />
+        <text x="348" y="390" text-anchor="middle" font-size="27" class="lbl-mono">~2 KB</text>
+
+        <!-- Tactile User Click Button -->
+        <rect x="102" y="514" width="392" height="278" rx="24" fill="#ffe7a5" opacity="0.55" />
+        <rect x="110" y="522" width="376" height="262" rx="20" fill="#fffaf0" stroke="#1e1e1e" stroke-width="3" />
+        <!-- Step 2 Badge -->
+        <circle cx="152" cy="564" r="21" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="152" y="572" text-anchor="middle" font-size="23" class="lbl-badge">2</text>
+        <text x="192" y="573" text-anchor="start" font-size="25" class="lbl-mono">userActivation</text>
+
+        <rect x="152" y="622" width="286" height="88" rx="44" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="3.2" />
+        <text x="272" y="676" text-anchor="middle" font-size="30" class="lbl-sans">Click</text>
+
+        <!-- Clicking cursor properly nested inside outer translate -->
+        <circle cx="378" cy="666" r="22" fill="none" stroke="#d99400" stroke-width="3.5" class="pulse-ring" />
+        <g transform="translate(382, 668)">
+          <g class="cursor-tap">
+            <path d="M 0 0 L 34 13 L 20 18 L 27 33 L 19 37 L 11 22 L 3 31 Z" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.8" stroke-linejoin="round" />
+          </g>
+        </g>
+
+        <!-- Bold Trigger Arrow Left -> Chrome Managed Engine -->
+        <line x1="524" y1="654" x2="626" y2="654" stroke="#4285f4" stroke-width="6" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-blue)" />
+
+        <!-- RIGHT WIDE ZONE: Chrome Downloads Shared Model Once -->
+        <rect x="636" y="140" width="888" height="692" rx="22" fill="#ffffff" stroke="#4285f4" stroke-width="3.2" />
+        <path d="M 658 140 H 1502 Q 1524 140 1524 162 V 206 H 636 V 162 Q 636 140 658 140 Z" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" stroke-linejoin="round" />
+        <text x="674" y="182" text-anchor="start" font-size="27" class="lbl-sans">Chrome</text>
+        <rect x="1328" y="152" width="164" height="42" rx="21" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+        <text x="1410" y="181" text-anchor="middle" font-size="22" class="lbl-mono">1× Once</text>
+
+        <!-- Top Cloud CDN sending weights down once into Chrome -->
+        <rect x="856" y="230" width="448" height="106" rx="18" fill="#f7fbfd" stroke="#1e1e1e" stroke-width="2.6" stroke-dasharray="8 5" />
+        <use href="#icon-cloud" transform="translate(944, 286) scale(0.95)" />
+        <text x="1126" y="294" text-anchor="middle" font-size="26" class="lbl-mono">Weights CDN</text>
+
+        <line x1="1080" y1="338" x2="1080" y2="404" stroke="#4285f4" stroke-width="6" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-blue)" />
+
+        <!-- Live Download Card: Gemini Nano 0% -> 100% -->
+        <rect x="688" y="416" width="784" height="200" rx="20" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="3" />
+        <g transform="translate(772, 502)">
+          <rect x="-42" y="-42" width="84" height="84" rx="16" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.8" />
+          <use href="#icon-ai-chip" transform="scale(0.88)" />
+        </g>
+        <text x="844" y="476" text-anchor="start" font-size="30" class="lbl-sans">Gemini Nano</text>
+        <text x="844" y="514" text-anchor="start" font-size="22" class="lbl-mono">downloadprogress</text>
+        <text x="1434" y="486" text-anchor="end" font-size="28" class="lbl-mono">0%→100%</text>
+
+        <!-- Smooth animated progress bar -->
+        <rect x="844" y="544" width="590" height="40" rx="20" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.8" />
+        <rect x="849" y="549" width="580" height="30" rx="15" fill="#4285f4" class="dl-fill" />
+
+        <!-- Downward store into Shared Cache -->
+        <line x1="1080" y1="618" x2="1080" y2="672" stroke="#34a853" stroke-width="5.5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <!-- Shared Cache Dock -->
+        <rect x="760" y="684" width="640" height="114" rx="20" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+        <use href="#icon-cache" transform="translate(838, 741) scale(1.1)" />
+        <text x="1080" y="751" text-anchor="middle" font-size="29" class="lbl-sans">Shared Cache</text>
+        <use href="#check-badge" transform="translate(1344, 741) scale(1.2)" />
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 3: SHARED CACHE & INSTANT OFFLINE REUSE                     -->
+      <!-- ================================================================ -->
+      <g id="beat-3-scene" class="anim-el beat-layer only-b3">
+        <!-- TOP-LEFT OFFLINE PROOF BADGE (Zero Network!) -->
+        <rect x="76" y="140" width="468" height="132" rx="20" fill="#f3fcf1" stroke="#34a853" stroke-width="3" />
+        <g transform="translate(154, 206)">
+          <circle cx="0" cy="0" r="38" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+          <use href="#icon-cloud" transform="scale(0.62)" />
+          <line x1="-26" y1="-26" x2="26" y2="26" stroke="#34a853" stroke-width="5" stroke-linecap="round" />
+        </g>
+        <text x="220" y="198" text-anchor="start" font-size="28" class="lbl-sans">Offline</text>
+        <rect x="220" y="214" width="136" height="38" rx="19" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.2" />
+        <text x="288" y="241" text-anchor="middle" font-size="21" class="lbl-mono">0 MB</text>
+
+        <!-- MULTIPLE TABS REUSING ONE SHARED MODEL -->
+        <g id="reuse-tab-a">
+          <rect x="76" y="314" width="468" height="230" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+          <path d="M 98 314 H 522 Q 544 314 544 336 V 378 H 76 V 336 Q 76 314 98 314 Z" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="3" />
+          <circle cx="110" cy="346" r="8" fill="#4285f4" stroke="#1e1e1e" stroke-width="2" />
+          <text x="136" y="355" text-anchor="start" font-size="25" class="lbl-mono">Tab A</text>
+
+          <rect x="112" y="408" width="396" height="44" rx="12" fill="#f7fbfd" stroke="#1e1e1e" stroke-width="2.2" />
+          <rect x="134" y="424" width="210" height="12" rx="6" fill="#4285f4" opacity="0.55" />
+          <rect x="112" y="468" width="256" height="48" rx="24" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+          <use href="#check-badge" transform="translate(142, 492) scale(0.85)" />
+          <text x="252" y="500" text-anchor="middle" font-size="23" class="lbl-mono">available</text>
+        </g>
+
+        <g id="reuse-tab-b">
+          <rect x="76" y="588" width="468" height="238" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+          <path d="M 98 588 H 522 Q 544 588 544 610 V 652 H 76 V 610 Q 76 588 98 588 Z" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="3" />
+          <circle cx="110" cy="620" r="8" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2" />
+          <text x="136" y="629" text-anchor="start" font-size="25" class="lbl-mono">Tab B</text>
+
+          <rect x="112" y="684" width="396" height="44" rx="12" fill="#fffaf0" stroke="#1e1e1e" stroke-width="2.2" />
+          <rect x="134" y="700" width="234" height="12" rx="6" fill="#fbbc04" opacity="0.7" />
+          <rect x="112" y="744" width="256" height="48" rx="24" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+          <use href="#check-badge" transform="translate(142, 768) scale(0.85)" />
+          <text x="252" y="776" text-anchor="middle" font-size="23" class="lbl-mono">available</text>
+        </g>
+
+        <!-- Dual Green Reuse Arrows from Both Tabs into Single Shared Cache -->
+        <path d="M 548 430 H 612 V 480 H 670" fill="none" stroke="#34a853" stroke-width="6" stroke-linejoin="round" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-green)" />
+        <path d="M 548 706 H 612 V 560 H 670" fill="none" stroke="#34a853" stroke-width="6" stroke-linejoin="round" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <!-- RIGHT HERO: CHROME SHARED CACHE VAULT -->
+        <rect x="670" y="130" width="864" height="708" rx="28" fill="#ccf6c5" opacity="0.52" />
+        <rect x="680" y="140" width="844" height="688" rx="24" fill="#f3fcf1" stroke="#34a853" stroke-width="3.5" />
+        <path d="M 704 140 H 1500 Q 1524 140 1524 164 V 214 H 680 V 164 Q 680 140 704 140 Z" fill="#ccf6c5" stroke="#34a853" stroke-width="3.2" stroke-linejoin="round" />
+
+        <!-- Step 3 Hero Badge -->
+        <circle cx="724" cy="177" r="21" fill="#34a853" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="724" y="185" text-anchor="middle" font-size="23" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">3</text>
+        <text x="766" y="187" text-anchor="start" font-size="28" class="lbl-sans">Shared Cache</text>
+
+        <!-- Center Cached Gemini Nano Card -->
+        <rect x="742" y="264" width="720" height="378" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <g transform="translate(1102, 390)">
+          <g class="pulse-soft">
+            <circle cx="0" cy="0" r="78" fill="#c3ecf6" stroke="#4285f4" stroke-width="3.2" />
+            <use href="#icon-ai-chip" transform="scale(1.35)" />
+          </g>
+        </g>
+        <text x="1102" y="524" text-anchor="middle" font-size="34" class="lbl-sans">Gemini Nano</text>
+
+        <!-- Vivid Green Available Pill -->
+        <rect x="952" y="552" width="300" height="60" rx="30" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+        <use href="#check-badge" transform="translate(992, 582) scale(1.05)" />
+        <text x="1116" y="592" text-anchor="middle" font-size="28" class="lbl-mono">available</text>
+
+        <!-- Bottom Reuse Benefit Pills -->
+        <g transform="translate(760, 692)">
+          <rect x="0" y="0" width="214" height="68" rx="34" fill="#ffffff" stroke="#34a853" stroke-width="2.8" />
+          <use href="#icon-cache" transform="translate(46, 34) scale(0.85)" />
+          <text x="134" y="43" text-anchor="middle" font-size="25" class="lbl-sans">Shared</text>
+        </g>
+        <g transform="translate(996, 692)">
+          <rect x="0" y="0" width="214" height="68" rx="34" fill="#ffffff" stroke="#34a853" stroke-width="2.8" />
+          <use href="#check-badge" transform="translate(38, 34) scale(0.95)" />
+          <text x="130" y="43" text-anchor="middle" font-size="25" class="lbl-sans">Instant</text>
+        </g>
+        <g transform="translate(1232, 692)">
+          <rect x="0" y="0" width="214" height="68" rx="34" fill="#ffffff" stroke="#34a853" stroke-width="2.8" />
+          <use href="#icon-privacy" transform="translate(38, 34) scale(0.95)" />
+          <text x="130" y="43" text-anchor="middle" font-size="25" class="lbl-sans">Private</text>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 4: THE 4-STEP LIFECYCLE LOOP                                -->
+      <!-- ================================================================ -->
+      <g id="beat-4-scene" class="anim-el beat-layer only-b4">
+        <!-- Top Shared Local Model Banner -->
+        <rect x="526" y="138" width="548" height="82" rx="41" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <circle cx="576" cy="179" r="24" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="576" y="187" text-anchor="middle" font-size="24" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">4</text>
+        <use href="#icon-ai-chip" transform="translate(650, 179) scale(0.75)" />
+        <text x="858" y="189" text-anchor="middle" font-size="29" class="lbl-mono">Gemini Nano</text>
+
+        <!-- 4 Clean Horizontal Causal Cards -->
+        <!-- CARD 1: availability() -->
+        <rect x="78" y="274" width="322" height="398" rx="24" fill="#ffffff" stroke="#4285f4" stroke-width="3.2" />
+        <rect x="78" y="274" width="322" height="78" rx="22" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <circle cx="124" cy="313" r="22" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="124" y="321" text-anchor="middle" font-size="24" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">1</text>
+        <text x="256" y="323" text-anchor="middle" font-size="25" class="lbl-sans">Check</text>
+
+        <g transform="translate(239, 444)">
+          <circle cx="0" cy="0" r="52" fill="#f7fbfd" stroke="#1e1e1e" stroke-width="2.8" />
+          <circle cx="-4" cy="-4" r="20" fill="none" stroke="#4285f4" stroke-width="4.5" />
+          <line x1="11" y1="11" x2="26" y2="26" stroke="#1e1e1e" stroke-width="5" stroke-linecap="round" />
+        </g>
+
+        <rect x="108" y="544" width="262" height="62" rx="16" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="239" y="584" text-anchor="middle" font-size="24" class="lbl-mono">availability()</text>
+
+        <!-- Arrow 1 -> 2 -->
+        <line x1="406" y1="474" x2="446" y2="474" stroke="#4285f4" stroke-width="6" stroke-dasharray="8 4" class="flow-dash" marker-end="url(#arrow-blue)" />
+
+        <!-- CARD 2: create() -->
+        <rect x="454" y="274" width="322" height="398" rx="24" fill="#ffffff" stroke="#d99400" stroke-width="3.2" />
+        <rect x="454" y="274" width="322" height="78" rx="22" fill="#ffe7a5" stroke="#d99400" stroke-width="3" />
+        <circle cx="500" cy="313" r="22" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="500" y="321" text-anchor="middle" font-size="24" class="lbl-badge">2</text>
+        <text x="632" y="323" text-anchor="middle" font-size="25" class="lbl-sans">Session</text>
+
+        <g transform="translate(615, 444)">
+          <circle cx="0" cy="0" r="52" fill="#fffaf0" stroke="#1e1e1e" stroke-width="2.8" />
+          <path d="M -14 -4 V -16 A 14 14 0 0 1 14 -20" fill="none" stroke="#1e1e1e" stroke-width="4" stroke-linecap="round" />
+          <rect x="-20" y="-4" width="40" height="28" rx="6" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="3" />
+          <circle cx="0" cy="10" r="4" fill="#1e1e1e" />
+        </g>
+
+        <rect x="484" y="544" width="262" height="62" rx="16" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="615" y="584" text-anchor="middle" font-size="26" class="lbl-mono">create()</text>
+
+        <!-- Arrow 2 -> 3 -->
+        <line x1="782" y1="474" x2="822" y2="474" stroke="#d99400" stroke-width="6" stroke-dasharray="8 4" class="flow-dash" marker-end="url(#arrow-amber)" />
+
+        <!-- CARD 3: prompt() -->
+        <rect x="830" y="274" width="322" height="398" rx="24" fill="#ffffff" stroke="#4285f4" stroke-width="3.2" />
+        <rect x="830" y="274" width="322" height="78" rx="22" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <circle cx="876" cy="313" r="22" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="876" y="321" text-anchor="middle" font-size="24" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">3</text>
+        <text x="1008" y="323" text-anchor="middle" font-size="25" class="lbl-sans">Local</text>
+
+        <g transform="translate(991, 444)">
+          <circle cx="0" cy="0" r="52" fill="#f7fbfd" stroke="#1e1e1e" stroke-width="2.8" />
+          <path d="M -24 6 Q -12 -18, 0 0 T 24 -8" fill="none" stroke="#4285f4" stroke-width="5" stroke-linecap="round" />
+          <path d="M 16 -24 L 19 -17 L 26 -14 L 19 -11 L 16 -4 L 13 -11 L 6 -14 L 13 -17 Z" fill="#fbbc04" stroke="#1e1e1e" stroke-width="1.6" />
+        </g>
+
+        <rect x="860" y="544" width="262" height="62" rx="16" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="991" y="584" text-anchor="middle" font-size="26" class="lbl-mono">prompt()</text>
+
+        <!-- Arrow 3 -> 4 -->
+        <line x1="1158" y1="474" x2="1198" y2="474" stroke="#34a853" stroke-width="6" stroke-dasharray="8 4" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <!-- CARD 4: destroy() -->
+        <rect x="1198" y="264" width="338" height="418" rx="28" fill="#ccf6c5" opacity="0.55" />
+        <rect x="1206" y="274" width="322" height="398" rx="24" fill="#f3fcf1" stroke="#34a853" stroke-width="3.4" />
+        <rect x="1206" y="274" width="322" height="78" rx="22" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+        <circle cx="1252" cy="313" r="22" fill="#34a853" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="1252" y="321" text-anchor="middle" font-size="24" font-weight="700" font-family="Google Sans, Arial, sans-serif" fill="#ffffff">4</text>
+        <text x="1384" y="323" text-anchor="middle" font-size="25" class="lbl-sans">0 leak</text>
+
+        <g transform="translate(1367, 444)">
+          <circle cx="0" cy="0" r="52" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+          <path d="M -18 -11 A 23 23 0 1 0 18 -11" fill="none" stroke="#34a853" stroke-width="5" stroke-linecap="round" />
+          <line x1="0" y1="-26" x2="0" y2="-4" stroke="#34a853" stroke-width="5" stroke-linecap="round" />
+        </g>
+
+        <rect x="1236" y="544" width="262" height="62" rx="16" fill="#ccf6c5" stroke="#34a853" stroke-width="2.8" />
+        <text x="1367" y="584" text-anchor="middle" font-size="26" class="lbl-mono">destroy()</text>
+
+        <!-- Clean Loop Return Bus along bottom -->
+        <path d="M 1367 678 V 776 H 239 V 682" fill="none" stroke="#34a853" stroke-width="5" stroke-linejoin="round" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-green)" />
+        <rect x="668" y="746" width="264" height="58" rx="29" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+        <use href="#check-badge" transform="translate(706, 775)" />
+        <text x="816" y="784" text-anchor="middle" font-size="25" class="lbl-sans">Clean Loop</text>
+      </g>
+    </svg>
+
+    <!-- Discreet optional beat dots (hidden by default; toggle with H or ?hud=1) -->
+    <div class="hud" id="hud" aria-label="Animation beats">
+      <div class="hud-dots" id="hud-dots">
+        <button class="hud-dot" type="button" data-goto="1" aria-label="Beat 1" aria-current="true"></button>
+        <button class="hud-dot" type="button" data-goto="2" aria-label="Beat 2"></button>
+        <button class="hud-dot" type="button" data-goto="3" aria-label="Beat 3"></button>
+        <button class="hud-dot" type="button" data-goto="4" aria-label="Beat 4"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var TOTAL_BEATS = 4;
+      var BEAT_DURATIONS = [0, 3200, 3400, 3200, 3400];
+      var stage = document.getElementById('stage');
+      var hudDots = Array.prototype.slice.call(document.querySelectorAll('.hud-dot'));
+
+      var currentBeat = 1;
+      var isPlaying = true;
+      var timerId = null;
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.animMeta = {
+        slug: 'local-llm-how-it-works',
+        totalBeats: TOTAL_BEATS,
+        beatNames: [
+          'cloud-vs-local-browser-llm',
+          'tiny-bundle-chrome-download',
+          'shared-cache-offline-reuse',
+          'four-step-lifecycle-loop'
+        ]
+      };
+
+      function clearLoopTimer() {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      }
+
+      function syncHud() {
+        hudDots.forEach(function (btn, idx) {
+          btn.setAttribute('aria-current', (idx + 1) === currentBeat ? 'true' : 'false');
+        });
+      }
+
+      function scheduleNext() {
+        clearLoopTimer();
+        if (!isPlaying) return;
+        var delay = BEAT_DURATIONS[currentBeat] || 3200;
+        timerId = setTimeout(function () {
+          var next = currentBeat >= TOTAL_BEATS ? 1 : currentBeat + 1;
+          setBeat(next, false);
+          scheduleNext();
+        }, delay);
+      }
+
+      function setBeat(beatNum, instant) {
+        var clamped = Math.max(1, Math.min(TOTAL_BEATS, Math.round(Number(beatNum) || 1)));
+        currentBeat = clamped;
+        if (instant) {
+          stage.setAttribute('data-seek', 'instant');
+        } else {
+          stage.removeAttribute('data-seek');
+        }
+        stage.setAttribute('data-beat', String(clamped));
+        void stage.getBoundingClientRect();
+        syncHud();
+      }
+
+      window.animSeek = function (beatNumber) {
+        isPlaying = false;
+        clearLoopTimer();
+        setBeat(beatNumber, true);
+        return {
+          slug: window.animMeta.slug,
+          beat: currentBeat,
+          name: window.animMeta.beatNames[currentBeat - 1]
+        };
+      };
+
+      function togglePlay() {
+        isPlaying = !isPlaying;
+        if (isPlaying) {
+          stage.removeAttribute('data-seek');
+          scheduleNext();
+        } else {
+          clearLoopTimer();
+        }
+        syncHud();
+      }
+
+      function toggleHud() {
+        document.documentElement.classList.toggle('hud-hidden');
+      }
+
+      window.addEventListener('keydown', function (ev) {
+        var key = ev.key;
+        if (key === 'ArrowRight' || key === ' ' || key === 'Spacebar') {
+          ev.preventDefault();
+          isPlaying = false;
+          clearLoopTimer();
+          setBeat(currentBeat >= TOTAL_BEATS ? 1 : currentBeat + 1, false);
+        } else if (key === 'ArrowLeft') {
+          ev.preventDefault();
+          isPlaying = false;
+          clearLoopTimer();
+          setBeat(currentBeat <= 1 ? TOTAL_BEATS : currentBeat - 1, false);
+        } else if (key === 'p' || key === 'P') {
+          ev.preventDefault();
+          togglePlay();
+        } else if (key === 'r' || key === 'R') {
+          ev.preventDefault();
+          setBeat(1, false);
+          if (isPlaying) scheduleNext();
+        } else if (key === 'h' || key === 'H') {
+          ev.preventDefault();
+          toggleHud();
+        }
+      });
+
+      hudDots.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          isPlaying = false;
+          clearLoopTimer();
+          setBeat(btn.getAttribute('data-goto'), false);
+        });
+      });
+
+      var params = new URLSearchParams(window.location.search);
+      var beatParam = params.get('beat');
+      if (beatParam !== null && beatParam !== '') {
+        window.animSeek(parseInt(beatParam, 10));
+      } else {
+        setBeat(1, false);
+        if (reducedMotion) {
+          isPlaying = false;
+          syncHud();
+        } else {
+          scheduleNext();
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
