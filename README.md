@@ -146,6 +146,14 @@ Run `node scripts/verify-languages.mjs` to check both languages, translated prop
 
 Nothing has been deployed to the personal website, and no email, feedback form, or origin-trial enrollment was submitted.
 
+## Production Built-in AI Talk: Session Lifecycle, AbortController & Permissions-Policy
+
+- [Lifecycle Slide Deck (20 slides, ES/EN)](slides-lifecycle/index.html?lang=en)
+- [Presenter Console (30-minute plan)](slides-lifecycle/presenter.html?lang=en)
+- [Demo 01 · API Availability Inspector (`model-concierge`)](demos/model-concierge.html) — Light Editorial Aviation Board (6 APIs, 4-state `availability()`, `userActivation`, `downloadprogress`, `AbortController`, `destroy()` receipt)
+- [Demo 02 · Streaming & AbortController (`stream-garden`)](demos/stream-garden.html) — Dark Telemetry Oscilloscope Studio (live chunk/char telemetry, mid-stream abort preserving partial output, `finally { session.destroy() }` ledger)
+- [Demo 03 · Cross-Origin Iframe Policy (`iframe-passport`)](demos/iframe-passport.html) — Swiss Blueprint Customs Border Control (`:8080 ↔ :8081`, HTTP `Permissions-Policy` reference + `allow="language-model"`, origin-checked `postMessage`)
+
 ## DevFest Pereira 2026 Workshop: Building Trustable AI at 100 MPH
 
 - [Workshop Slide Deck (37 slides, ES/EN)](slides-trustable-ai/index.html?lang=en)
@@ -197,15 +205,16 @@ Nothing has been deployed to the personal website, and no email, feedback form, 
 - **Interactive Browser Demos (`demos`)**: [./demos/README.md](./demos/README.md) (and [./demos/assets/README.md](./demos/assets/README.md)) — 21 standalone Chrome Built-in AI and WebMCP HTML demo entry pages plus the cross-origin `Permissions-Policy` probe (`iframe-probe.html`), backed by `window.Lab` finite state machines (`Lab.createMachine`, `Lab.inspectMachines`), session adapters, and feature controllers in `demos/assets/`.
 - **Build, Serving & Verification Scripts (`scripts`)**: [./scripts/README.md](./scripts/README.md) — Dual-origin loopback HTTP server (`serve.py` on `:8080` and `:8081`), Playwright Built-in AI contract doubles (`native-contracts.mjs`), automated browser/localization/code/workshop verifiers (`verify*.mjs`), locale/page/research compilers (`build-*.py`), source-audit tools, and Advocu session autofill helper.
 - **WebMCP Talk Deck (`slides`)**: [./slides/README.md](./slides/README.md) — Offline-capable, bilingual 20-slide HTML presentation runtime (`deck.js`, `talk.js`, `full-talk.js`, `talk-i18n.js`) and synchronized speaker presenter console (`presenter.js`) for the 30-minute WebMCP talk.
+- **Built-in AI Lifecycle Talk Deck (`slides-lifecycle`)**: [./slides-lifecycle/README.md](./slides-lifecycle/README.md) — Offline-capable, bilingual 20-slide HTML presentation (`talk.js`, `full-talk.js`, `talk-en.js`, `talk-i18n.js`, `deck.js`) and synchronized speaker presenter console (`presenter.js`) for the 30-minute Chrome 148+ Built-in AI session lifecycle, `AbortController`, and `Permissions-Policy` talk paired with `model-concierge`, `stream-garden`, and `iframe-passport`.
 - **Trustable AI Workshop Deck (`slides-trustable-ai`)**: [./slides-trustable-ai/README.md](./slides-trustable-ai/README.md) — Zero-bundler, offline-capable 37-slide bilingual facilitator presentation, presenter console, and embedded 10Hz Split-Brain cockpit simulator (`live-sim.html`) for the 90-minute DevFest Pereira 2026 workshop.
 - **Technical Workshops (`workshops`)**: [./workshops/README.md](./workshops/README.md) (and [./workshops/trustable-ai-codelab/README.md](./workshops/trustable-ai-codelab/README.md)) — Full-stack "Building Trustable AI at 100 MPH" codelab pairing the Python FastAPI 10Hz GPSD SSE telemetry server (`streaming-telemetry-server`) with the React 19 + TypeScript + `@google/genai` Koru Split-Brain racing coach application (`koru-application`).
 - **Non-Code Catalogs, Research & Evidence Assets**: Authored locale JSON catalogs (`./locales/en.json`, `./locales/es.json`), source-reviewed research reports (`./research/topic-review.md`, `./research/link-inventory.md`, `./research/source-audit.json`), reviewed CSV exports (`./output/spreadsheet/reviewed-topics.csv`), and Playwright verification artifacts (`./review/verification.json`).
 
 ## Global Invariants
 
-- **Strict Deferred Script Ordering Across Static Entry Points**: Root gallery (`[index.html:head]`), demos (`[demos/abstention-lab.html:script]` .. `[demos/voice-remix.html:script]`), and slide decks (`[slides/index.html:script]`, `[slides-trustable-ai/index.html:script]`) rely on deterministic `<script defer>` execution order so localization and catalog globals (`window.LOCALES`, `window.I18N`, `window.CONTENT_TOPICS`, `window.TALK`) exist before consumer IIFEs execute.
+- **Strict Deferred Script Ordering Across Static Entry Points**: Root gallery (`[index.html:head]`), demos (`[demos/abstention-lab.html:script]` .. `[demos/voice-remix.html:script]`), and slide decks (`[slides/index.html:script]`, `[slides-lifecycle/index.html:script]`, `[slides-trustable-ai/index.html:script]`) rely on deterministic `<script defer>` execution order so localization and catalog globals (`window.LOCALES`, `window.I18N`, `window.CONTENT_TOPICS`, `window.TALK`) exist before consumer IIFEs execute.
 - **Explicit User Action, Deterministic State Machines & Session Teardown**: No page creates an on-device AI session automatically on load; interactive workflows across `[gallery.js:filterMachine]` and all 21 demos (`[demos/assets/lab.js:createMachine]`) transition through explicit declarative tables exposed via `window.Lab.inspectMachines()` and `[data-machine][data-state]` / `aria-busy` attributes, while `[demos/assets/lab.js:withSession]` and `[demos/assets/lab.js:sessions]` destroy every created Built-in AI session in `finally` and on `pagehide`, verified across 17 Playwright workflows (`window.__created === window.__destroyed > 0` in `[scripts/verify.mjs:ready]`).
-- **Offline Self-Containment & Origin-Checked Messaging**: Both slide decks (`slides/` and `slides-trustable-ai/`) load all fonts, styles, images, and scripts locally with zero external runtime network requests under `offline: true` `file://` verification (`[scripts/verify.mjs:ready]`, `[scripts/verify-trustable-ai-workshop.mjs:report]`); `[demos/iframe-probe.html:parent.postMessage]` scopes outbound `targetOrigin` to `new URL(document.referrer).origin`, and inbound `window` `message` listeners (`[demos/assets/lifecycle.js:iframe-passport]`, `[slides/deck.js:window]`, `[slides/presenter.js:window]`, `[slides-trustable-ai/deck.js:window]`, `[slides-trustable-ai/presenter.js:window]`) enforce `event.source` and `event.origin` checks while isolating presenter preview `BroadcastChannel` sessions.
+- **Offline Self-Containment & Origin-Checked Messaging**: All three slide decks (`slides/`, `slides-lifecycle/`, and `slides-trustable-ai/`) load all fonts, styles, images, and scripts locally with zero external runtime network requests under `offline: true` `file://` verification (`[scripts/verify.mjs:ready]`, `[scripts/verify-lifecycle-talk.mjs:report]`, `[scripts/verify-trustable-ai-workshop.mjs:report]`); `[demos/iframe-probe.html:parent.postMessage]` scopes outbound `targetOrigin` to `new URL(document.referrer).origin`, and inbound `window` `message` listeners (`[demos/assets/lifecycle.js:iframe-passport]`, `[slides/deck.js:window]`, `[slides/presenter.js:window]`, `[slides-lifecycle/deck.js:window]`, `[slides-lifecycle/presenter.js:window]`, `[slides-trustable-ai/deck.js:window]`, `[slides-trustable-ai/presenter.js:window]`) enforce `event.source` and `event.origin` checks while isolating presenter preview `BroadcastChannel` sessions.
 - **Cross-Stack Workshop Telemetry & Split-Brain Safety**: `[workshops/trustable-ai-codelab/streaming-telemetry-server/ingest.py:mock_gps_generator]` and `[workshops/trustable-ai-codelab/koru-application/src/services/telemetryStreamService.ts:TelemetryStreamService.processPoint]` preserve the 10Hz GPSD `'TPV'` SSE wire schema (m/s converted to km/h, G-forces clamped to `[-3, 3]`), while hot-path heuristics (`DECISION_MATRIX`) and `<150` m GPS geofence feedforward execute locally without cloud dependency.
 
 ## Global Side Effects
@@ -217,9 +226,10 @@ Nothing has been deployed to the personal website, and no email, feedback form, 
 ## System Verification
 
 - Run primary repository verification suite: `npm test`
-- Run slide code, localization, and workshop deck verifiers:
+- Run slide code, localization, lifecycle talk, and workshop deck verifiers:
   - `node scripts/verify-slide-code.mjs`
   - `node scripts/verify-languages.mjs`
+  - `node scripts/verify-lifecycle-talk.mjs`
   - `node scripts/verify-trustable-ai-workshop.mjs`
 - Run workshop subpackage checks:
   - `npm run build` and `npm run lint` (in `workshops/trustable-ai-codelab/koru-application`)

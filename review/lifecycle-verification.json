@@ -1,0 +1,52 @@
+{
+  "checkedAt": "2026-11-30T00:17:24.401Z",
+  "deck": "slides-lifecycle",
+  "checks": [
+    {
+      "name": "ES: all 20 slides and every build step fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "status": "pass"
+    },
+    {
+      "name": "ES: all 4 code patterns execute cleanly against Chrome 148+ contracts and preserve exact focus across 3 viewports",
+      "status": "pass"
+    },
+    {
+      "name": "ES: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly",
+      "status": "pass"
+    },
+    {
+      "name": "ES: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine",
+      "status": "pass"
+    },
+    {
+      "name": "EN: all 20 slides and every build step fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "status": "pass"
+    },
+    {
+      "name": "EN: all 4 code patterns execute cleanly against Chrome 148+ contracts and preserve exact focus across 3 viewports",
+      "status": "pass"
+    },
+    {
+      "name": "EN: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly",
+      "status": "pass"
+    },
+    {
+      "name": "EN: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine",
+      "status": "pass"
+    },
+    {
+      "name": "mockups.html restricts deck to opening 3 slides and disables presenter popup",
+      "status": "pass"
+    },
+    {
+      "name": "Offline file:// mode loads local fonts, GIFs, memes, and QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 40 PNGs",
+      "status": "pass"
+    },
+    {
+      "name": "Zero console or page errors across all HTTP and offline flows",
+      "status": "pass"
+    }
+  ],
+  "browser": "158.0.8127.38",
+  "status": "passed"
+}

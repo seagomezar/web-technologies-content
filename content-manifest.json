@@ -68,10 +68,10 @@
     "color": "#ccf6c5",
     "title": "Session Lifecycle & Permissions Policy",
     "subtitle": "availability(), streaming cancellation, and cross-origin iframe delegation",
-    "stage": "Chrome Built-in AI APIs",
+    "stage": "Chrome 148+ Stable · Built-in AI APIs",
     "angle": "Handle capability states, user-initiated model preparation, AbortController cancellation, and iframe Permissions-Policy headers.",
     "value": "Provides reusable patterns for session management, memory cleanup, and embedded cross-origin demos.",
-    "format": "Implementation reference + 3 lifecycle & policy demos",
+    "format": "Architecture guide + 30-minute talk deck (20 slides) + 3 lifecycle & policy demos",
     "outline": [
       "Check availability() without triggering automatic model downloads.",
       "Create sessions on explicit user action and monitor downloadprogress.",
@@ -91,29 +91,33 @@
       "https://developer.chrome.com/docs/ai/built-in-ai-dos-donts",
       "https://developer.chrome.com/docs/ai/prompt-api",
       "https://developer.chrome.com/docs/ai/session-management",
-      "https://github.com/webmachinelearning/proofreader-api/pull/14"
+      "https://developer.chrome.com/docs/ai/get-started",
+      "https://developer.chrome.com/docs/ai/summarizer-api",
+      "https://developer.chrome.com/docs/ai/translator-api",
+      "https://developer.chrome.com/docs/ai/language-detection",
+      "https://developer.chrome.com/docs/ai/proofreader-api"
     ],
     "demos": [
       {
         "id": "model-concierge",
         "title": "API Availability Inspector",
-        "hook": "Query availability() across LanguageModel, Summarizer, Translator, and Detector.",
-        "action": "Click Check Browser APIs to inspect current status, then test session creation.",
-        "lesson": "Always check availability() before calling create()."
+        "hook": "Inspect the 4-state availability() machine across 6 Chrome Built-in AI APIs, monitor downloadprogress, and verify destroy() cleanup.",
+        "action": "Click Check Browser APIs to inspect all 6 APIs without downloading, then create and release a session on user gesture.",
+        "lesson": "Treat availability() as a 4-state machine, require userActivation for downloads, and release sessions via destroy()."
       },
       {
         "id": "stream-garden",
         "title": "Streaming & AbortController",
-        "hook": "Stream incremental output and abort an active generation mid-stream.",
-        "action": "Start the simulated or native stream and click Cancel midway to test AbortSignal handling.",
-        "lesson": "Pass an AbortSignal to streaming calls and destroy the session in a finally block."
+        "hook": "Stream incremental chunks with live telemetry, abort mid-generation via AbortController, preserve partial output, and release sessions in finally.",
+        "action": "Start the simulated or native stream, click Cancel midway to inspect AbortError handling, and verify 0 leaked sessions.",
+        "lesson": "Pass an AbortSignal to create() and promptStreaming(), preserve partial text on AbortError, and destroy sessions in finally and pagehide."
       },
       {
         "id": "iframe-passport",
         "title": "Cross-Origin Iframe Policy",
-        "hook": "Test Permissions-Policy delegation for language-model inside an iframe.",
-        "action": "Load the iframe probe with and without allow=\"language-model\" enabled.",
-        "lesson": "Embedded frames require explicit Permissions-Policy delegation to access Built-in AI."
+        "hook": "Test real two-origin (:8080 ↔ :8081) Permissions-Policy delegation for allow=\"language-model\" with origin-checked postMessage.",
+        "action": "Load the cross-origin probe without allow=\"language-model\", then enable delegation and reload to compare the policy verdict.",
+        "lesson": "Cross-origin iframes default to denied; effective access requires both the host Permissions-Policy header and allow=\"language-model\"."
       }
     ]
   },

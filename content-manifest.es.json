@@ -68,10 +68,10 @@
     "color": "#ccf6c5",
     "title": "Ciclo de vida de sesiones y Permissions-Policy",
     "subtitle": "availability(), cancelación de streaming y delegación en iframes entre orígenes",
-    "stage": "APIs de IA integrada en Chrome",
+    "stage": "Chrome 148+ estable · APIs de IA integrada",
     "angle": "Gestiona los estados de disponibilidad, la preparación del modelo iniciada por el usuario, la cancelación con AbortController y las cabeceras Permissions-Policy en iframes.",
     "value": "Proporciona patrones reutilizables para gestión de sesiones, liberación de memoria y demos integrados entre orígenes.",
-    "format": "Referencia de implementación + 3 demos de ciclo de vida y políticas",
+    "format": "Guía de arquitectura + presentación de 30 minutos (20 diapositivas) + 3 demos de ciclo de vida y políticas",
     "outline": [
       "Comprueba availability() sin iniciar descargas automáticas del modelo.",
       "Crea sesiones tras una acción explícita del usuario y supervisa downloadprogress.",
@@ -91,29 +91,33 @@
       "https://developer.chrome.com/docs/ai/built-in-ai-dos-donts",
       "https://developer.chrome.com/docs/ai/prompt-api",
       "https://developer.chrome.com/docs/ai/session-management",
-      "https://github.com/webmachinelearning/proofreader-api/pull/14"
+      "https://developer.chrome.com/docs/ai/get-started",
+      "https://developer.chrome.com/docs/ai/summarizer-api",
+      "https://developer.chrome.com/docs/ai/translator-api",
+      "https://developer.chrome.com/docs/ai/language-detection",
+      "https://developer.chrome.com/docs/ai/proofreader-api"
     ],
     "demos": [
       {
         "id": "model-concierge",
         "title": "Inspector de disponibilidad de APIs",
-        "hook": "Consulta availability() en LanguageModel, Summarizer, Translator y Detector.",
-        "action": "Pulsa Comprobar APIs del navegador para inspeccionar el estado actual y probar la creación de sesión.",
-        "lesson": "Comprueba siempre availability() antes de llamar a create()."
+        "hook": "Inspecciona la máquina de 4 estados de availability() en 6 APIs de Chrome Built-in AI, supervisa downloadprogress y verifica la limpieza con destroy().",
+        "action": "Pulsa Comprobar APIs del navegador para inspeccionar las 6 APIs sin descargar y luego crea y libera una sesión tras un gesto humano.",
+        "lesson": "Trata availability() como una máquina de 4 estados, exige userActivation para descargas y libera sesiones con destroy()."
       },
       {
         "id": "stream-garden",
         "title": "Streaming y AbortController",
-        "hook": "Transmite la salida de forma incremental y aborta una generación activa a mitad del stream.",
-        "action": "Inicia el stream simulado o nativo y pulsa Cancelar a mitad para probar el manejo de AbortSignal.",
-        "lesson": "Pasa un AbortSignal a las llamadas en streaming y destruye la sesión en un bloque finally."
+        "hook": "Transmite chunks incrementales con telemetría en vivo, aborta a mitad con AbortController, conserva la salida parcial y libera sesiones en finally.",
+        "action": "Inicia el stream simulado o nativo, pulsa Cancelar a mitad para inspeccionar AbortError y verifica 0 sesiones fugadas.",
+        "lesson": "Pasa un AbortSignal a create() y promptStreaming(), conserva la salida parcial ante AbortError y destruye sesiones en finally y pagehide."
       },
       {
         "id": "iframe-passport",
         "title": "Política de iframes entre orígenes",
-        "hook": "Prueba la delegación de Permissions-Policy para language-model dentro de un iframe.",
-        "action": "Carga la prueba de iframe con y sin allow=\"language-model\" activado.",
-        "lesson": "Los marcos incrustados requieren delegación explícita de Permissions-Policy para acceder a la IA integrada."
+        "hook": "Prueba delegación real de Permissions-Policy entre dos orígenes (:8080 ↔ :8081) con allow=\"language-model\" y postMessage verificado.",
+        "action": "Carga la sonda cross-origin sin allow=\"language-model\", activa la delegación y recarga para comparar el veredicto de política.",
+        "lesson": "Los iframes entre orígenes vienen denegados por defecto; el acceso efectivo exige la cabecera HTTP Permissions-Policy del host y allow=\"language-model\"."
       }
     ]
   },

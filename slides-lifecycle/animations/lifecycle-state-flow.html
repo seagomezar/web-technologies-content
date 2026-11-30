@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Built-in AI — Session Lifecycle, AbortController &amp; VRAM Cleanup</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      if (p.get('hud') !== '1') {
+        document.documentElement.classList.add('hud-hidden');
+      }
+    })();
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Google Sans';
+      src: url('../../slides/assets/google-sans-400.ttf') format('truetype'),
+           url('../assets/google-sans-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Google Sans';
+      src: url('../../slides/assets/google-sans-700.ttf') format('truetype'),
+           url('../assets/google-sans-700.ttf') format('truetype');
+      font-weight: 700;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Roboto Mono';
+      src: url('../../slides/assets/roboto-mono-300.ttf') format('truetype'),
+           url('../assets/roboto-mono-300.ttf') format('truetype');
+      font-weight: 300;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Roboto Mono';
+      src: url('../../slides/assets/roboto-mono-400.ttf') format('truetype'),
+           url('../assets/roboto-mono-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: block;
+    }
+
+    :root {
+      --paper: #f0f0f0;
+      --surface: #ffffff;
+      --ink: #1e1e1e;
+      --blue: #4285f4;
+      --green: #34a853;
+      --red: #ea4335;
+      --yellow: #fbbc04;
+      --pastel-blue: #c3ecf6;
+      --pastel-green: #ccf6c5;
+      --pastel-red: #f8d8d8;
+      --pastel-yellow: #ffe7a5;
+      --font-sans: 'Google Sans', 'Segoe UI', Arial, sans-serif;
+      --font-mono: 'Roboto Mono', ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: var(--paper);
+      overflow: hidden;
+    }
+
+    svg#scene {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .lbl-sans {
+      font-family: var(--font-sans);
+      font-weight: 700;
+      fill: var(--ink);
+      letter-spacing: -0.02em;
+    }
+    .lbl-mono {
+      font-family: var(--font-mono);
+      font-weight: 400;
+      fill: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .lbl-badge {
+      font-family: var(--font-sans);
+      font-weight: 700;
+      fill: var(--ink);
+    }
+    .lbl-white {
+      font-family: var(--font-sans);
+      font-weight: 700;
+      fill: #ffffff;
+    }
+
+    .anim-el {
+      transition:
+        opacity 0.5s var(--ease),
+        transform 0.55s var(--ease),
+        fill 0.4s var(--ease),
+        stroke 0.4s var(--ease);
+    }
+
+    .stage[data-seek="instant"] .anim-el,
+    .stage[data-seek="instant"] .anim-el * {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    /* ===== TOP RAIL STEP DOTS ===== */
+    #rail-1-bg { fill: #ffffff; }
+    #rail-2-bg { fill: #ffffff; }
+    #rail-3-bg { fill: #ffffff; }
+    #rail-4-bg { fill: #ffffff; }
+    #rail-1-txt, #rail-2-txt, #rail-3-txt, #rail-4-txt { fill: var(--ink); }
+
+    .stage[data-beat="1"] #rail-1-bg { fill: var(--blue); }
+    .stage[data-beat="1"] #rail-1-txt { fill: #ffffff; }
+
+    .stage[data-beat="2"] #rail-1-bg { fill: var(--pastel-green); }
+    .stage[data-beat="2"] #rail-2-bg { fill: var(--yellow); }
+
+    .stage[data-beat="3"] #rail-1-bg,
+    .stage[data-beat="3"] #rail-2-bg { fill: var(--pastel-green); }
+    .stage[data-beat="3"] #rail-3-bg { fill: var(--red); }
+    .stage[data-beat="3"] #rail-3-txt { fill: #ffffff; }
+
+    .stage[data-beat="4"] #rail-1-bg,
+    .stage[data-beat="4"] #rail-2-bg,
+    .stage[data-beat="4"] #rail-3-bg { fill: var(--pastel-green); }
+    .stage[data-beat="4"] #rail-4-bg { fill: var(--green); }
+    .stage[data-beat="4"] #rail-4-txt { fill: #ffffff; }
+
+    /* Active browser tab tint */
+    .stage[data-beat="1"] #active-tab-shape,
+    .stage[data-beat="1"] #tab-seam { fill: #ffffff; }
+    .stage[data-beat="1"] #tab-dot { fill: var(--blue); }
+
+    .stage[data-beat="2"] #active-tab-shape,
+    .stage[data-beat="2"] #tab-seam { fill: var(--pastel-yellow); }
+    .stage[data-beat="2"] #tab-dot { fill: var(--yellow); }
+
+    .stage[data-beat="3"] #active-tab-shape,
+    .stage[data-beat="3"] #tab-seam { fill: var(--pastel-blue); }
+    .stage[data-beat="3"] #tab-dot { fill: var(--red); }
+
+    .stage[data-beat="4"] #active-tab-shape,
+    .stage[data-beat="4"] #tab-seam { fill: var(--pastel-green); }
+    .stage[data-beat="4"] #tab-dot { fill: var(--green); }
+
+    /* ===== LEFT APP SLOTS ===== */
+    #slot-1 { opacity: 0.36; }
+    #slot-2 { opacity: 0.28; }
+    #slot-3 { opacity: 0.26; }
+    #slot-4 { opacity: 0.26; }
+
+    .stage[data-beat="1"] #slot-1 { opacity: 1; }
+    .stage[data-beat="1"] #slot-1-bg { fill: var(--pastel-blue); stroke: var(--blue); stroke-width: 3; }
+
+    .stage[data-beat="2"] #slot-1 { opacity: 0.55; }
+    .stage[data-beat="2"] #slot-2 { opacity: 1; }
+    .stage[data-beat="2"] #slot-2-bg { fill: var(--pastel-yellow); stroke: var(--ink); stroke-width: 3; }
+
+    .stage[data-beat="3"] #slot-1,
+    .stage[data-beat="3"] #slot-2 { opacity: 0.52; }
+    .stage[data-beat="3"] #slot-3 { opacity: 1; }
+    .stage[data-beat="3"] #slot-3-bg { fill: var(--pastel-blue); stroke: var(--ink); stroke-width: 3; }
+
+    .stage[data-beat="4"] #slot-1,
+    .stage[data-beat="4"] #slot-2,
+    .stage[data-beat="4"] #slot-3 { opacity: 0.52; }
+    .stage[data-beat="4"] #slot-4 { opacity: 1; }
+    .stage[data-beat="4"] #slot-4-bg { fill: var(--pastel-green); stroke: var(--green); stroke-width: 3; }
+
+    /* Checkmarks on completed slots */
+    #slot-1-done, #slot-2-done, #slot-3-done, #slot-4-done { opacity: 0; }
+    .stage[data-beat="2"] #slot-1-done,
+    .stage[data-beat="3"] #slot-1-done,
+    .stage[data-beat="4"] #slot-1-done { opacity: 1; }
+    .stage[data-beat="3"] #slot-2-done,
+    .stage[data-beat="4"] #slot-2-done { opacity: 1; }
+    .stage[data-beat="4"] #slot-3-done,
+    .stage[data-beat="4"] #slot-4-done { opacity: 1; }
+
+    /* Cursor click FX only in Beat 2 */
+    #beat2-cursor { opacity: 0; transform: translate(18px, 18px); }
+    .stage[data-beat="2"] #beat2-cursor { opacity: 1; transform: translate(0px, 0px); }
+
+    /* ===== BEAT-SPECIFIC LAYER VISIBILITY ===== */
+    .beat-layer { opacity: 0; pointer-events: none; }
+    .stage[data-beat="1"] .only-b1 { opacity: 1; }
+    .stage[data-beat="2"] .only-b2 { opacity: 1; }
+    .stage[data-beat="3"] .only-b3 { opacity: 1; }
+    .stage[data-beat="4"] .only-b4 { opacity: 1; }
+
+    /* ===== VRAM CELLS ===== */
+    .vram-cell { fill: #f7f9fa; stroke: #999999; stroke-width: 2; stroke-dasharray: 5 4; }
+    .stage[data-beat="2"] #vram-1,
+    .stage[data-beat="2"] #vram-2,
+    .stage[data-beat="2"] #vram-3,
+    .stage[data-beat="2"] #vram-4 {
+      fill: var(--pastel-blue);
+      stroke: var(--blue);
+      stroke-width: 2.6;
+      stroke-dasharray: none;
+    }
+    .stage[data-beat="3"] #vram-1,
+    .stage[data-beat="3"] #vram-2,
+    .stage[data-beat="3"] #vram-3 {
+      fill: var(--pastel-blue);
+      stroke: var(--blue);
+      stroke-width: 2.6;
+      stroke-dasharray: none;
+    }
+    .stage[data-beat="3"] #vram-4,
+    .stage[data-beat="3"] #vram-5 {
+      fill: var(--pastel-yellow);
+      stroke: var(--ink);
+      stroke-width: 2.6;
+      stroke-dasharray: none;
+    }
+    .stage[data-beat="4"] .vram-cell {
+      fill: #f3fcf1;
+      stroke: var(--green);
+      stroke-width: 2.2;
+      stroke-dasharray: 6 4;
+    }
+
+    .stage[data-beat="4"] #vram-card {
+      fill: #f3fcf1;
+      stroke: var(--green);
+      stroke-width: 3;
+    }
+
+    /* ===== LIVE PLAYBACK KEYFRAMES ===== */
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 36; }
+      to   { stroke-dashoffset: 0; }
+    }
+    @keyframes dashFlowRev {
+      from { stroke-dashoffset: 0; }
+      to   { stroke-dashoffset: 36; }
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50%      { transform: scale(1.26); opacity: 0.22; }
+    }
+    @keyframes barFill {
+      0%   { transform: scaleX(0.08); }
+      58%  { transform: scaleX(1); }
+      100% { transform: scaleX(1); }
+    }
+    @keyframes tokenGlide {
+      0%   { transform: translateX(-18px); opacity: 0; }
+      25%  { opacity: 1; }
+      80%  { opacity: 1; }
+      100% { transform: translateX(30px); opacity: 0; }
+    }
+    @keyframes cutSnap {
+      0%, 100% { transform: scale(1); }
+      45%      { transform: scale(1.1); }
+    }
+    @keyframes clickPress {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      35%      { transform: translate(-4px, -4px) scale(0.92); }
+      65%      { transform: translate(0, 0) scale(1); }
+    }
+
+    .stage:not([data-seek="instant"]) .flow-dash {
+      animation: dashFlow 0.9s linear infinite;
+    }
+    .stage:not([data-seek="instant"]) .flow-dash-rev {
+      animation: dashFlowRev 1.1s linear infinite;
+    }
+    .stage:not([data-seek="instant"]) .pulse-ring {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulseRing 1.4s ease-in-out infinite;
+    }
+    .stage[data-beat="2"]:not([data-seek="instant"]) .dl-fill {
+      transform-origin: left center;
+      transform-box: fill-box;
+      animation: barFill 3.2s var(--ease) both;
+    }
+    .stage[data-beat="2"]:not([data-seek="instant"]) .cursor-tap {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: clickPress 1.5s ease-in-out infinite;
+    }
+    .stage[data-beat="3"]:not([data-seek="instant"]) .token-pill-anim {
+      animation: tokenGlide 1.15s linear infinite;
+    }
+    .stage[data-beat="3"]:not([data-seek="instant"]) .cut-badge-anim {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: cutSnap 1.4s ease-in-out infinite;
+    }
+
+    /* Discreet optional beat dots HUD (hidden by default; toggle with H or ?hud=1) */
+    .hud {
+      position: absolute;
+      right: 22px;
+      bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      z-index: 10;
+    }
+    html.hud-hidden .hud { display: none !important; }
+    .hud-dots { display: flex; gap: 6px; align-items: center; }
+    .hud-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.8px solid var(--ink);
+      background: var(--paper);
+      cursor: pointer;
+      padding: 0;
+    }
+    .hud-dot[aria-current="true"] {
+      background: var(--blue);
+      transform: scale(1.15);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-el, .anim-el * {
+        transition-duration: 0.01ms !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage" data-beat="1">
+    <svg id="scene" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chrome Built-in AI session lifecycle state flow">
+      <defs>
+        <pattern id="paper-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+          <circle cx="12" cy="12" r="1.4" fill="#d4d4d4" />
+        </pattern>
+
+        <marker id="arrow-blue" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#4285f4" />
+        </marker>
+        <marker id="arrow-amber" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#d99400" />
+        </marker>
+        <marker id="arrow-red" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#ea4335" />
+        </marker>
+        <marker id="arrow-green" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#34a853" />
+        </marker>
+        <marker id="arrow-ink" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="8.5" markerHeight="8.5" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#1e1e1e" />
+        </marker>
+        <marker id="arrow-muted" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#7a7a7a" />
+        </marker>
+
+        <!-- Reusable Check Badge -->
+        <g id="check-badge">
+          <circle cx="0" cy="0" r="13" fill="#34a853" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M -5.5 0.5 L -1.5 4.5 L 6 -4" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+
+        <!-- Reusable Neural Sparkle Chip Icon -->
+        <g id="icon-chip">
+          <rect x="-15" y="-15" width="30" height="30" rx="7" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.3" />
+          <line x1="-21" y1="-6" x2="-15" y2="-6" stroke="#1e1e1e" stroke-width="2.3" stroke-linecap="round" />
+          <line x1="-21" y1="6" x2="-15" y2="6" stroke="#1e1e1e" stroke-width="2.3" stroke-linecap="round" />
+          <line x1="15" y1="-6" x2="21" y2="-6" stroke="#1e1e1e" stroke-width="2.3" stroke-linecap="round" />
+          <line x1="15" y1="6" x2="21" y2="6" stroke="#1e1e1e" stroke-width="2.3" stroke-linecap="round" />
+          <path d="M 0 -8 L 2.4 -2.4 L 8 0 L 2.4 2.4 L 0 8 L -2.4 2.4 L -8 0 L -2.4 -2.4 Z" fill="#4285f4" stroke="#1e1e1e" stroke-width="1.4" stroke-linejoin="round" />
+        </g>
+      </defs>
+
+      <!-- Paper Background + Subtle Halftone Framing -->
+      <rect x="0" y="0" width="1600" height="900" fill="#f0f0f0" />
+      <rect x="0" y="0" width="1600" height="900" fill="url(#paper-dots)" opacity="0.6" />
+
+      <!-- ================================================================ -->
+      <!-- MAIN BROWSER SHELL                                               -->
+      <!-- ================================================================ -->
+      <g id="browser-shell">
+        <rect x="44" y="34" width="1512" height="832" rx="26" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 70 34 H 1530 Q 1556 34 1556 60 V 104 H 44 V 60 Q 44 34 70 34 Z" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+
+        <!-- 4 Theme Dots -->
+        <circle cx="80" cy="69" r="8.5" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="106" cy="69" r="8.5" fill="#34a853" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="132" cy="69" r="8.5" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="158" cy="69" r="8.5" fill="#ea4335" stroke="#1e1e1e" stroke-width="2.2" />
+
+        <text x="188" y="77" text-anchor="start" font-size="24" class="lbl-sans">Browser</text>
+
+        <!-- Active Tab -->
+        <g id="open-tab">
+          <path id="active-tab-shape" class="anim-el" d="M 332 106 V 62 Q 332 48 346 48 H 494 Q 508 48 508 62 V 106 Z" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.8" stroke-linejoin="round" />
+          <rect id="tab-seam" class="anim-el" x="334" y="101" width="172" height="8" fill="#ffffff" />
+          <circle id="tab-dot" class="anim-el" cx="366" cy="76" r="7.5" fill="#4285f4" stroke="#1e1e1e" stroke-width="2" />
+          <text x="430" y="84" text-anchor="middle" font-size="23" class="lbl-mono">Tab</text>
+        </g>
+
+        <!-- Minimalist URL Bar -->
+        <g transform="translate(534, 52)">
+          <rect x="0" y="0" width="470" height="34" rx="17" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M 20 16 V 12 A 5 5 0 0 1 30 12 V 16" fill="none" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="17" y="16" width="16" height="10" rx="2.5" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="1.8" />
+          <rect x="46" y="13" width="150" height="8" rx="4" fill="#d0d0d0" />
+          <rect x="208" y="13" width="84" height="8" rx="4" fill="#e4e4e4" />
+        </g>
+
+        <!-- 4-Step Visual Beat Progression Rail (No prose, just 1-2-3-4!) -->
+        <g id="beat-rail">
+          <line x1="1186" y1="69" x2="1486" y2="69" stroke="#1e1e1e" stroke-width="2.6" />
+          <g>
+            <circle id="rail-1-bg" class="anim-el" cx="1186" cy="69" r="18" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.4" />
+            <text id="rail-1-txt" class="anim-el lbl-badge" x="1186" y="76" text-anchor="middle" font-size="20">1</text>
+          </g>
+          <g>
+            <circle id="rail-2-bg" class="anim-el" cx="1286" cy="69" r="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+            <text id="rail-2-txt" class="anim-el lbl-badge" x="1286" y="76" text-anchor="middle" font-size="20">2</text>
+          </g>
+          <g>
+            <circle id="rail-3-bg" class="anim-el" cx="1386" cy="69" r="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+            <text id="rail-3-txt" class="anim-el lbl-badge" x="1386" y="76" text-anchor="middle" font-size="20">3</text>
+          </g>
+          <g>
+            <circle id="rail-4-bg" class="anim-el" cx="1486" cy="69" r="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+            <text id="rail-4-txt" class="anim-el lbl-badge" x="1486" y="76" text-anchor="middle" font-size="20">4</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- COLUMN 1: APP LIFECYCLE CONTROLLER (LEFT)                        -->
+      <!-- ================================================================ -->
+      <g id="col-app">
+        <rect x="76" y="132" width="388" height="704" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 98 132 H 442 Q 464 132 464 154 V 192 H 76 V 154 Q 76 132 98 132 Z" fill="#f7f9fa" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+        <g transform="translate(110, 162)">
+          <rect x="-15" y="-14" width="30" height="28" rx="6" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M -5 -4 L -10 0 L -5 4 M 5 -4 L 10 0 L 5 4" fill="none" stroke="#1e1e1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="142" y="171" text-anchor="start" font-size="25" class="lbl-sans">App</text>
+
+        <!-- SLOT 1: availability() -->
+        <g id="slot-1" class="anim-el">
+          <rect id="slot-1-bg" class="anim-el" x="96" y="212" width="348" height="126" rx="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+          <g transform="translate(136, 275)">
+            <rect x="-22" y="-22" width="44" height="44" rx="11" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+            <circle cx="-2" cy="-2" r="9" fill="none" stroke="#4285f4" stroke-width="2.8" />
+            <line x1="5" y1="5" x2="12" y2="12" stroke="#1e1e1e" stroke-width="3" stroke-linecap="round" />
+          </g>
+          <text x="174" y="283" text-anchor="start" font-size="24" class="lbl-mono">availability()</text>
+          <use id="slot-1-done" class="anim-el" href="#check-badge" transform="translate(420, 236)" />
+        </g>
+
+        <!-- SLOT 2: userActivation + create() -->
+        <g id="slot-2" class="anim-el">
+          <rect id="slot-2-bg" class="anim-el" x="96" y="358" width="348" height="140" rx="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+          <!-- userActivation sub-pill -->
+          <rect x="114" y="372" width="252" height="38" rx="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <circle cx="136" cy="391" r="8" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2" />
+          <text x="156" y="398" text-anchor="start" font-size="19" class="lbl-mono">userActivation</text>
+
+          <!-- create() main row -->
+          <g transform="translate(136, 454)">
+            <rect x="-22" y="-22" width="44" height="44" rx="11" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+            <!-- Unlocked padlock icon -->
+            <path d="M -7 -2 V -8 A 7 7 0 0 1 7 -11" fill="none" stroke="#1e1e1e" stroke-width="2.6" stroke-linecap="round" />
+            <rect x="-10" y="-2" width="20" height="14" rx="3.5" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.2" />
+            <circle cx="0" cy="5" r="2.2" fill="#1e1e1e" />
+          </g>
+          <text x="174" y="463" text-anchor="start" font-size="25" class="lbl-mono">create()</text>
+          <use id="slot-2-done" class="anim-el" href="#check-badge" transform="translate(420, 382)" />
+
+          <!-- Beat 2 animated pointer clicking userActivation -->
+          <g id="beat2-cursor" class="anim-el">
+            <circle cx="352" cy="391" r="18" fill="none" stroke="#fbbc04" stroke-width="3.2" class="pulse-ring" />
+            <g transform="translate(356, 392)">
+              <g class="cursor-tap">
+                <path d="M 0 0 L 28 11 L 16 15 L 22 27 L 15 30 L 9 18 L 2 25 Z" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" stroke-linejoin="round" />
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- SLOT 3: promptStreaming() + AbortController -->
+        <g id="slot-3" class="anim-el">
+          <rect id="slot-3-bg" class="anim-el" x="96" y="518" width="348" height="146" rx="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+          <!-- promptStreaming() row -->
+          <g transform="translate(134, 560)">
+            <rect x="-20" y="-20" width="40" height="40" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+            <path d="M -11 4 Q -5 -8, 0 0 T 11 -4" fill="none" stroke="#4285f4" stroke-width="3" stroke-linecap="round" />
+          </g>
+          <text x="166" y="568" text-anchor="start" font-size="22" class="lbl-mono">promptStreaming()</text>
+
+          <!-- AbortController red pill -->
+          <rect x="114" y="598" width="312" height="50" rx="14" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.6" />
+          <g transform="translate(142, 623)">
+            <circle cx="0" cy="0" r="13" fill="#ea4335" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="-5" y="-5" width="10" height="10" rx="2" fill="#ffffff" />
+          </g>
+          <text x="168" y="631" text-anchor="start" font-size="21" class="lbl-mono">AbortController</text>
+          <use id="slot-3-done" class="anim-el" href="#check-badge" transform="translate(420, 540)" />
+        </g>
+
+        <!-- SLOT 4: finally + destroy() -->
+        <g id="slot-4" class="anim-el">
+          <rect id="slot-4-bg" class="anim-el" x="96" y="684" width="348" height="132" rx="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+          <!-- finally micro tag -->
+          <rect x="114" y="698" width="118" height="32" rx="12" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <text x="173" y="720" text-anchor="middle" font-size="19" class="lbl-mono">finally</text>
+
+          <!-- destroy() row -->
+          <g transform="translate(136, 770)">
+            <rect x="-22" y="-22" width="44" height="44" rx="11" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+            <!-- Power / clean release icon -->
+            <path d="M -8 -5 A 10 10 0 1 0 8 -5" fill="none" stroke="#34a853" stroke-width="3" stroke-linecap="round" />
+            <line x1="0" y1="-11" x2="0" y2="-1" stroke="#34a853" stroke-width="3" stroke-linecap="round" />
+          </g>
+          <text x="174" y="779" text-anchor="start" font-size="25" class="lbl-mono">destroy()</text>
+          <use id="slot-4-done" class="anim-el" href="#check-badge" transform="translate(420, 708)" />
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- COLUMN 2: BUILT-IN AI ENGINE + LIVE VRAM TANK (CENTER)           -->
+      <!-- ================================================================ -->
+      <g id="col-engine">
+        <rect x="552" y="132" width="492" height="704" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 574 132 H 1022 Q 1044 132 1044 154 V 192 H 552 V 154 Q 552 132 574 132 Z" fill="#f7f9fa" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+        <use href="#icon-chip" transform="translate(590, 162) scale(0.85)" />
+        <text x="624" y="171" text-anchor="start" font-size="25" class="lbl-sans">Built-in AI</text>
+
+        <!-- UPPER ENGINE STAGE (y=210..500) -->
+        <rect x="576" y="210" width="444" height="292" rx="18" fill="#fafbfc" stroke="#1e1e1e" stroke-width="2.4" />
+
+        <!-- BEAT 1 ENGINE: Non-blocking availability() probe -> downloadable + 0 MB -->
+        <g id="engine-b1" class="anim-el beat-layer only-b1">
+          <!-- Ghost un-downloaded model box -->
+          <rect x="600" y="232" width="396" height="164" rx="16" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" stroke-dasharray="10 6" />
+          <!-- Ghost neural cube -->
+          <g transform="translate(664, 314)">
+            <rect x="-34" y="-34" width="68" height="68" rx="14" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2.5" stroke-dasharray="6 4" />
+            <use href="#icon-chip" transform="scale(1.1)" opacity="0.6" />
+          </g>
+          <!-- Crossed-out cloud download icon (proving ZERO download) -->
+          <g transform="translate(758, 314)">
+            <circle cx="0" cy="0" r="28" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+            <path d="M 0 -12 V 8 M -8 1 L 0 9 L 8 1" fill="none" stroke="#1e1e1e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="-18" y1="-18" x2="18" y2="18" stroke="#34a853" stroke-width="3.4" stroke-linecap="round" />
+          </g>
+          <text x="892" y="302" text-anchor="middle" font-size="25" class="lbl-sans">Model</text>
+          <rect x="836" y="318" width="112" height="36" rx="18" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.2" />
+          <text x="892" y="343" text-anchor="middle" font-size="20" class="lbl-mono">0 MB</text>
+
+          <!-- Return state pill: downloadable -->
+          <rect x="652" y="420" width="292" height="58" rx="29" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.8" />
+          <circle cx="690" cy="449" r="9" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2" />
+          <text x="812" y="458" text-anchor="middle" font-size="25" class="lbl-mono">downloadable</text>
+        </g>
+
+        <!-- BEAT 2 ENGINE: create() + downloadprogress 0% -> 100% -> available -->
+        <g id="engine-b2" class="anim-el beat-layer only-b2">
+          <!-- Solid loaded model box -->
+          <rect x="600" y="230" width="396" height="170" rx="16" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="3" />
+          <g transform="translate(658, 286)">
+            <rect x="-30" y="-30" width="60" height="60" rx="14" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" />
+            <use href="#icon-chip" transform="scale(1.05)" />
+          </g>
+          <text x="712" y="280" text-anchor="start" font-size="24" class="lbl-sans">Model</text>
+          <text x="712" y="312" text-anchor="start" font-size="20" class="lbl-mono">downloadprogress</text>
+          <text x="974" y="280" text-anchor="end" font-size="24" class="lbl-mono">100%</text>
+
+          <!-- Progress bar track & animated fill -->
+          <rect x="626" y="344" width="344" height="34" rx="17" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" />
+          <rect x="630" y="348" width="336" height="26" rx="13" fill="#4285f4" class="dl-fill" />
+
+          <!-- State flipped to available -->
+          <rect x="668" y="422" width="260" height="56" rx="28" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+          <use href="#check-badge" transform="translate(706, 450)" />
+          <text x="814" y="459" text-anchor="middle" font-size="26" class="lbl-mono">available</text>
+        </g>
+
+        <!-- BEAT 3 ENGINE: Active Session streaming tokens -->
+        <g id="engine-b3" class="anim-el beat-layer only-b3">
+          <!-- Compact available badge -->
+          <rect x="600" y="226" width="168" height="36" rx="18" fill="#ccf6c5" stroke="#34a853" stroke-width="2.2" />
+          <circle cx="622" cy="244" r="6" fill="#34a853" stroke="#1e1e1e" stroke-width="1.6" />
+          <text x="694" y="251" text-anchor="middle" font-size="19" class="lbl-mono">available</text>
+
+          <!-- Active Session box -->
+          <rect x="600" y="280" width="396" height="196" rx="18" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+          <circle cx="634" cy="316" r="11" fill="#ccf6c5" class="pulse-ring" />
+          <circle cx="634" cy="316" r="6.5" fill="#34a853" stroke="#1e1e1e" stroke-width="2" />
+          <text x="658" y="324" text-anchor="start" font-size="25" class="lbl-sans">Session</text>
+          <text x="974" y="324" text-anchor="end" font-size="21" class="lbl-mono">Tokens</text>
+
+          <!-- Token generator cards inside Session -->
+          <rect x="624" y="352" width="348" height="98" rx="14" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+          <use href="#icon-chip" transform="translate(664, 401) scale(0.95)" />
+
+          <!-- Streaming token chips inside the generator -->
+          <g class="token-pill-anim">
+            <rect x="708" y="372" width="66" height="22" rx="11" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="788" y="372" width="54" height="22" rx="11" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="856" y="372" width="76" height="22" rx="11" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="724" y="408" width="84" height="22" rx="11" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="822" y="408" width="64" height="22" rx="11" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+          </g>
+        </g>
+
+        <!-- BEAT 4 ENGINE: Session cleanly destroyed -->
+        <g id="engine-b4" class="anim-el beat-layer only-b4">
+          <rect x="600" y="246" width="396" height="222" rx="18" fill="#f3fcf1" stroke="#34a853" stroke-width="3" stroke-dasharray="10 6" />
+          <g transform="translate(798, 326)">
+            <circle cx="0" cy="0" r="40" fill="#ccf6c5" stroke="#34a853" stroke-width="3.2" />
+            <path d="M -16 2 L -4 14 L 18 -12" fill="none" stroke="#1e1e1e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <rect x="698" y="392" width="200" height="50" rx="25" fill="#ffffff" stroke="#34a853" stroke-width="2.6" />
+          <text x="798" y="426" text-anchor="middle" font-size="25" class="lbl-mono">destroyed</text>
+        </g>
+
+        <!-- LOWER VRAM / MEMORY TANK (y=564..816) - ALWAYS VISIBLE -->
+        <g id="vram-zone">
+          <rect id="vram-card" class="anim-el" x="576" y="564" width="444" height="252" rx="18" fill="#fafbfc" stroke="#1e1e1e" stroke-width="2.6" />
+
+          <!-- RAM icon + VRAM label -->
+          <g transform="translate(614, 602)">
+            <rect x="-18" y="-13" width="36" height="26" rx="5" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.3" />
+            <rect x="-11" y="-6" width="7" height="12" rx="1.5" fill="#1e1e1e" />
+            <rect x="-2" y="-6" width="7" height="12" rx="1.5" fill="#1e1e1e" />
+            <rect x="7" y="-6" width="6" height="12" rx="1.5" fill="#1e1e1e" />
+          </g>
+          <text x="646" y="611" text-anchor="start" font-size="25" class="lbl-sans">VRAM</text>
+
+          <!-- Live VRAM status badge (right aligned per beat) -->
+          <g class="anim-el beat-layer only-b1">
+            <rect x="896" y="582" width="102" height="38" rx="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+            <text x="947" y="608" text-anchor="middle" font-size="21" class="lbl-mono">0%</text>
+          </g>
+          <g class="anim-el beat-layer only-b2">
+            <rect x="866" y="582" width="132" height="38" rx="19" fill="#c3ecf6" stroke="#4285f4" stroke-width="2.4" />
+            <text x="932" y="608" text-anchor="middle" font-size="21" class="lbl-mono">Loaded</text>
+          </g>
+          <g class="anim-el beat-layer only-b3">
+            <rect x="866" y="582" width="132" height="38" rx="19" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.4" />
+            <text x="932" y="608" text-anchor="middle" font-size="21" class="lbl-mono">Active</text>
+          </g>
+          <g class="anim-el beat-layer only-b4">
+            <rect x="854" y="582" width="144" height="38" rx="19" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+            <text x="926" y="608" text-anchor="middle" font-size="21" class="lbl-mono">0 leak</text>
+          </g>
+
+          <!-- 6 Segmented VRAM Memory Blocks -->
+          <g id="vram-blocks">
+            <rect id="vram-1" class="anim-el vram-cell" x="602" y="644" width="58" height="90" rx="10" />
+            <rect id="vram-2" class="anim-el vram-cell" x="668" y="644" width="58" height="90" rx="10" />
+            <rect id="vram-3" class="anim-el vram-cell" x="734" y="644" width="58" height="90" rx="10" />
+            <rect id="vram-4" class="anim-el vram-cell" x="800" y="644" width="58" height="90" rx="10" />
+            <rect id="vram-5" class="anim-el vram-cell" x="866" y="644" width="58" height="90" rx="10" />
+            <rect id="vram-6" class="anim-el vram-cell" x="932" y="644" width="58" height="90" rx="10" />
+          </g>
+
+          <!-- Beat 4 clean zero-memory footer pill -->
+          <g class="anim-el beat-layer only-b4">
+            <rect x="726" y="756" width="144" height="40" rx="20" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+            <use href="#check-badge" transform="translate(756, 776) scale(0.85)" />
+            <text x="814" y="783" text-anchor="middle" font-size="21" class="lbl-mono">0 MB</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- COLUMN 3: LIVE UI / STREAM OUTPUT PANEL (RIGHT)                  -->
+      <!-- ================================================================ -->
+      <g id="col-ui">
+        <rect x="1132" y="132" width="392" height="704" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 1154 132 H 1502 Q 1524 132 1524 154 V 192 H 1132 V 154 Q 1132 132 1154 132 Z" fill="#f7f9fa" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+        <g transform="translate(1168, 162)">
+          <rect x="-14" y="-14" width="12" height="12" rx="3" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="2" y="-14" width="12" height="12" rx="3" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="-14" y="2" width="12" height="12" rx="3" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="2" y="2" width="12" height="12" rx="3" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+        </g>
+        <text x="1200" y="171" text-anchor="start" font-size="25" class="lbl-sans">UI</text>
+
+        <!-- BEAT 1 UI: Responsive non-blocking page waiting for user gesture -->
+        <g id="ui-b1" class="anim-el beat-layer only-b1">
+          <rect x="1160" y="224" width="336" height="316" rx="18" fill="#fafbfc" stroke="#1e1e1e" stroke-width="2.4" />
+          <rect x="1186" y="254" width="160" height="14" rx="7" fill="#cccccc" />
+          <rect x="1186" y="282" width="268" height="10" rx="5" fill="#e2e2e2" />
+          <rect x="1186" y="304" width="224" height="10" rx="5" fill="#e2e2e2" />
+
+          <!-- Clean waiting CTA button mockup (non-blocking) -->
+          <rect x="1186" y="352" width="284" height="68" rx="16" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" />
+          <circle cx="1224" cy="386" r="14" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M 1224 378 L 1224 394 M 1218 388 L 1224 394 L 1230 388" fill="none" stroke="#1e1e1e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="1256" y="380" width="164" height="12" rx="6" fill="#1e1e1e" opacity="0.7" />
+
+          <rect x="1186" y="452" width="284" height="58" rx="14" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+          <use href="#check-badge" transform="translate(1222, 481)" />
+          <rect x="1252" y="475" width="144" height="12" rx="6" fill="#34a853" opacity="0.65" />
+
+          <!-- Bottom status card -->
+          <rect x="1160" y="582" width="336" height="222" rx="18" fill="#fffaf0" stroke="#1e1e1e" stroke-width="2.4" stroke-dasharray="8 5" />
+          <rect x="1210" y="662" width="236" height="56" rx="28" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.6" />
+          <text x="1328" y="699" text-anchor="middle" font-size="24" class="lbl-mono">downloadable</text>
+        </g>
+
+        <!-- BEAT 2 UI: Live progress indicator synced -> ready -->
+        <g id="ui-b2" class="anim-el beat-layer only-b2">
+          <rect x="1160" y="224" width="336" height="316" rx="18" fill="#fafbfc" stroke="#4285f4" stroke-width="2.8" />
+          <text x="1328" y="278" text-anchor="middle" font-size="24" class="lbl-mono">0%→100%</text>
+
+          <!-- Synced UI download progress bar -->
+          <rect x="1186" y="308" width="284" height="36" rx="18" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.6" />
+          <rect x="1190" y="312" width="276" height="28" rx="14" fill="#4285f4" class="dl-fill" />
+
+          <!-- Download blocks visual -->
+          <rect x="1186" y="376" width="132" height="64" rx="14" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.2" />
+          <rect x="1206" y="402" width="92" height="10" rx="5" fill="#4285f4" />
+          <rect x="1338" y="376" width="132" height="64" rx="14" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.2" />
+          <use href="#check-badge" transform="translate(1404, 408)" />
+
+          <!-- Bottom ready banner -->
+          <rect x="1160" y="582" width="336" height="222" rx="18" fill="#f3fcf1" stroke="#34a853" stroke-width="2.8" />
+          <g transform="translate(1328, 658)">
+            <circle cx="0" cy="0" r="32" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+            <path d="M -12 2 L -3 11 L 14 -9" fill="none" stroke="#1e1e1e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <rect x="1228" y="716" width="200" height="50" rx="25" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2.5" />
+          <text x="1328" y="750" text-anchor="middle" font-size="24" class="lbl-mono">available</text>
+        </g>
+
+        <!-- BEAT 3 UI: Partial Stream Output Preserved + Clean Abort Badge -->
+        <g id="ui-b3" class="anim-el beat-layer only-b3">
+          <rect x="1160" y="224" width="336" height="414" rx="18" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+
+          <!-- Preserved green header pill -->
+          <rect x="1186" y="246" width="186" height="40" rx="20" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+          <use href="#check-badge" transform="translate(1210, 266) scale(0.8)" />
+          <text x="1294" y="274" text-anchor="middle" font-size="21" class="lbl-sans">Preserved</text>
+
+          <!-- Streamed & preserved token rows -->
+          <g id="stream-rows">
+            <rect x="1186" y="314" width="96" height="26" rx="13" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="1292" y="314" width="76" height="26" rx="13" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="1378" y="314" width="92" height="26" rx="13" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+
+            <rect x="1186" y="358" width="132" height="26" rx="13" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="1328" y="358" width="112" height="26" rx="13" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+
+            <rect x="1186" y="402" width="84" height="26" rx="13" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+            <rect x="1280" y="402" width="144" height="26" rx="13" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+
+            <!-- Partial line cleanly halted with red stop cursor -->
+            <rect x="1186" y="446" width="116" height="26" rx="13" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2" />
+            <line x1="1316" y1="442" x2="1316" y2="476" stroke="#ea4335" stroke-width="4.5" stroke-linecap="round" />
+
+            <!-- Unwritten empty faint lines below (never generated!) -->
+            <rect x="1186" y="504" width="246" height="10" rx="5" fill="#ebebeb" />
+            <rect x="1186" y="530" width="188" height="10" rx="5" fill="#f0f0f0" />
+          </g>
+
+          <!-- Preserved shield bar -->
+          <rect x="1186" y="566" width="284" height="48" rx="14" fill="#f3fcf1" stroke="#34a853" stroke-width="2.2" />
+          <path d="M 1214 584 V 580 A 5 5 0 0 1 1224 580 V 584" fill="none" stroke="#1e1e1e" stroke-width="2.2" />
+          <rect x="1210" y="584" width="18" height="14" rx="3" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1244" y="585" width="186" height="10" rx="5" fill="#34a853" opacity="0.7" />
+
+          <!-- Clean abort status footer -->
+          <rect x="1160" y="666" width="336" height="138" rx="18" fill="#fff5f5" stroke="#ea4335" stroke-width="2.8" />
+          <rect x="1226" y="708" width="204" height="54" rx="27" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.6" />
+          <circle cx="1258" cy="735" r="10" fill="#ea4335" stroke="#1e1e1e" stroke-width="2" />
+          <text x="1346" y="744" text-anchor="middle" font-size="24" class="lbl-mono">aborted</text>
+        </g>
+
+        <!-- BEAT 4 UI: Preserved output + Clean Ready state -->
+        <g id="ui-b4" class="anim-el beat-layer only-b4">
+          <rect x="1160" y="224" width="336" height="390" rx="18" fill="#fafbfc" stroke="#1e1e1e" stroke-width="2.4" />
+          <rect x="1186" y="246" width="186" height="40" rx="20" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+          <use href="#check-badge" transform="translate(1210, 266) scale(0.8)" />
+          <text x="1294" y="274" text-anchor="middle" font-size="21" class="lbl-sans">Preserved</text>
+
+          <!-- Cleanly kept tokens -->
+          <rect x="1186" y="314" width="96" height="24" rx="12" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1292" y="314" width="76" height="24" rx="12" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1378" y="314" width="92" height="24" rx="12" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1186" y="354" width="132" height="24" rx="12" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1328" y="354" width="112" height="24" rx="12" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1186" y="394" width="84" height="24" rx="12" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1280" y="394" width="144" height="24" rx="12" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="1186" y="434" width="116" height="24" rx="12" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2" />
+
+          <!-- Clean Ready footer card -->
+          <rect x="1160" y="644" width="336" height="160" rx="18" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+          <g transform="translate(1236, 724)">
+            <circle cx="0" cy="0" r="32" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+            <path d="M -12 2 L -3 11 L 14 -9" fill="none" stroke="#34a853" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="1364" y="734" text-anchor="middle" font-size="30" class="lbl-sans">Ready</text>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- CAUSAL FLOW CONNECTORS & SIGNAL OVERLAYS (ABOVE CARDS)           -->
+      <!-- ================================================================ -->
+
+      <!-- BEAT 1 FLOWS: Probe right + downloadable return + UI sync -->
+      <g id="flow-b1" class="anim-el beat-layer only-b1">
+        <line x1="464" y1="262" x2="546" y2="262" stroke="#4285f4" stroke-width="4.5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-blue)" />
+        <line x1="550" y1="294" x2="470" y2="294" stroke="#d99400" stroke-width="4" stroke-dasharray="8 5" class="flow-dash" marker-end="url(#arrow-amber)" />
+        <line x1="1044" y1="449" x2="1126" y2="449" stroke="#d99400" stroke-width="4" stroke-dasharray="8 5" class="flow-dash" marker-end="url(#arrow-amber)" />
+      </g>
+
+      <!-- BEAT 2 FLOWS: Click/create right + downloadprogress sync to UI -->
+      <g id="flow-b2" class="anim-el beat-layer only-b2">
+        <line x1="464" y1="428" x2="546" y2="428" stroke="#4285f4" stroke-width="5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-blue)" />
+        <line x1="1044" y1="361" x2="1126" y2="361" stroke="#4285f4" stroke-width="5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-blue)" />
+      </g>
+
+      <!-- BEAT 3 FLOWS: Streaming tokens + RED AbortSignal wire + Cut Gate -->
+      <g id="flow-b3" class="anim-el beat-layer only-b3">
+        <!-- promptStreaming() entry arrow -->
+        <path d="M 464 558 H 504 V 380 H 546" fill="none" stroke="#4285f4" stroke-width="4.5" stroke-linejoin="round" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-blue)" />
+
+        <!-- Live token stream from Session to Cut Barrier (and halted right side) -->
+        <line x1="1044" y1="382" x2="1084" y2="382" stroke="#4285f4" stroke-width="5" stroke-dasharray="8 4" class="flow-dash" />
+        <line x1="1094" y1="382" x2="1126" y2="382" stroke="#34a853" stroke-width="4.5" stroke-dasharray="6 5" marker-end="url(#arrow-green)" opacity="0.65" />
+
+        <!-- Red AbortSignal Wire cleanly through dedicated corridor y=532 (zero overlaps!) -->
+        <path d="M 464 624 H 516 V 532 H 1088 V 414" fill="none" stroke="#ea4335" stroke-width="4.5" stroke-linejoin="round" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-red)" />
+
+        <!-- Signal micro-pill cleanly centered in the open corridor -->
+        <rect x="740" y="514" width="116" height="36" rx="18" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.5" />
+        <text x="798" y="539" text-anchor="middle" font-size="20" class="lbl-mono">signal</text>
+
+        <!-- Vertical Red Cut Barrier + Cut Circle at x=1088 -->
+        <line x1="1088" y1="322" x2="1088" y2="412" stroke="#ea4335" stroke-width="5.5" stroke-linecap="round" />
+        <g transform="translate(1088, 382)">
+          <g class="cut-badge-anim">
+            <circle cx="0" cy="0" r="24" fill="#ea4335" stroke="#1e1e1e" stroke-width="2.8" />
+            <path d="M -8 -8 L 8 8 M 8 -8 L -8 8" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
+          </g>
+        </g>
+      </g>
+
+      <!-- BEAT 4 FLOWS: finally { destroy() } releasing Session + draining VRAM -->
+      <g id="flow-b4" class="anim-el beat-layer only-b4">
+        <!-- Branch to VRAM tank -->
+        <line x1="464" y1="748" x2="546" y2="748" stroke="#34a853" stroke-width="5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+        <!-- Branch up to Session destroy -->
+        <path d="M 508 748 V 364 H 546" fill="none" stroke="#34a853" stroke-width="4.5" stroke-linejoin="round" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+        <!-- Clean confirmation sync to UI -->
+        <line x1="1044" y1="724" x2="1126" y2="724" stroke="#34a853" stroke-width="4.5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+      </g>
+    </svg>
+
+    <!-- Discreet beat dots (hidden by default; toggle with H or ?hud=1) -->
+    <div class="hud" id="hud" aria-label="Animation beats">
+      <div class="hud-dots" id="hud-dots">
+        <button class="hud-dot" type="button" data-goto="1" aria-label="Beat 1" aria-current="true"></button>
+        <button class="hud-dot" type="button" data-goto="2" aria-label="Beat 2"></button>
+        <button class="hud-dot" type="button" data-goto="3" aria-label="Beat 3"></button>
+        <button class="hud-dot" type="button" data-goto="4" aria-label="Beat 4"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var TOTAL_BEATS = 4;
+      var BEAT_DURATIONS = [0, 2900, 3400, 3500, 3100];
+      var stage = document.getElementById('stage');
+      var hudDots = Array.prototype.slice.call(document.querySelectorAll('.hud-dot'));
+
+      var currentBeat = 1;
+      var isPlaying = true;
+      var timerId = null;
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.animMeta = {
+        slug: 'lifecycle-state-flow',
+        totalBeats: TOTAL_BEATS,
+        beatNames: [
+          'availability-probe',
+          'gesture-create-downloadprogress',
+          'streaming-abort-controller',
+          'finally-destroy-zero-leak'
+        ]
+      };
+
+      function clearLoopTimer() {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      }
+
+      function syncHud() {
+        hudDots.forEach(function (btn, idx) {
+          btn.setAttribute('aria-current', (idx + 1) === currentBeat ? 'true' : 'false');
+        });
+      }
+
+      function scheduleNext() {
+        clearLoopTimer();
+        if (!isPlaying) return;
+        var delay = BEAT_DURATIONS[currentBeat] || 3200;
+        timerId = setTimeout(function () {
+          var next = currentBeat >= TOTAL_BEATS ? 1 : currentBeat + 1;
+          setBeat(next, false);
+          scheduleNext();
+        }, delay);
+      }
+
+      function setBeat(beatNum, instant) {
+        var clamped = Math.max(1, Math.min(TOTAL_BEATS, Math.round(Number(beatNum) || 1)));
+        currentBeat = clamped;
+        if (instant) {
+          stage.setAttribute('data-seek', 'instant');
+        } else {
+          stage.removeAttribute('data-seek');
+        }
+        stage.setAttribute('data-beat', String(clamped));
+        void stage.getBoundingClientRect();
+        syncHud();
+      }
+
+      window.animSeek = function (beatNumber) {
+        isPlaying = false;
+        clearLoopTimer();
+        setBeat(beatNumber, true);
+        return {
+          slug: window.animMeta.slug,
+          beat: currentBeat,
+          name: window.animMeta.beatNames[currentBeat - 1]
+        };
+      };
+
+      function togglePlay() {
+        isPlaying = !isPlaying;
+        if (isPlaying) {
+          stage.removeAttribute('data-seek');
+          scheduleNext();
+        } else {
+          clearLoopTimer();
+        }
+        syncHud();
+      }
+
+      function toggleHud() {
+        document.documentElement.classList.toggle('hud-hidden');
+      }
+
+      window.addEventListener('keydown', function (ev) {
+        var key = ev.key;
+        if (key === 'ArrowRight' || key === ' ' || key === 'Spacebar') {
+          ev.preventDefault();
+          isPlaying = false;
+          clearLoopTimer();
+          setBeat(currentBeat >= TOTAL_BEATS ? 1 : currentBeat + 1, false);
+        } else if (key === 'ArrowLeft') {
+          ev.preventDefault();
+          isPlaying = false;
+          clearLoopTimer();
+          setBeat(currentBeat <= 1 ? TOTAL_BEATS : currentBeat - 1, false);
+        } else if (key === 'p' || key === 'P') {
+          ev.preventDefault();
+          togglePlay();
+        } else if (key === 'r' || key === 'R') {
+          ev.preventDefault();
+          setBeat(1, false);
+          if (isPlaying) scheduleNext();
+        } else if (key === 'h' || key === 'H') {
+          ev.preventDefault();
+          toggleHud();
+        }
+      });
+
+      hudDots.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          isPlaying = false;
+          clearLoopTimer();
+          setBeat(btn.getAttribute('data-goto'), false);
+        });
+      });
+
+      var params = new URLSearchParams(window.location.search);
+      var beatParam = params.get('beat');
+      if (beatParam !== null && beatParam !== '') {
+        window.animSeek(parseInt(beatParam, 10));
+      } else {
+        setBeat(1, false);
+        if (reducedMotion) {
+          isPlaying = false;
+          syncHud();
+        } else {
+          scheduleNext();
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -146,6 +146,14 @@ Ejecuta `python3 scripts/package-deliverables.py` para reconstruir el ZIP portá
 
 No se ha desplegado el sitio ni enviado correos, formularios o inscripciones a pruebas.
 
+## Charla IA Local en Producción: Ciclo de vida, AbortController y Permissions-Policy
+
+- [Presentación de Ciclo de Vida (20 diapositivas, ES/EN)](slides-lifecycle/index.html?lang=es)
+- [Consola del Presentador (plan de 30 min)](slides-lifecycle/presenter.html?lang=es)
+- [Demo 01 · Inspector de disponibilidad de APIs (`model-concierge`)](demos/model-concierge.html?lang=es) — Tablero Editorial de Salidas (6 APIs, máquina de 4 estados `availability()`, `userActivation`, `downloadprogress`, `AbortController` y certificado `destroy()`)
+- [Demo 02 · Streaming y AbortController (`stream-garden`)](demos/stream-garden.html?lang=es) — Estudio Oscuro de Telemetría y Osciloscopio (chunks/caracteres en vivo, corte mid-stream con salida parcial preservada y libro `finally { session.destroy() }`)
+- [Demo 03 · Política de iframes entre orígenes (`iframe-passport`)](demos/iframe-passport.html?lang=es) — Cabina Fronteriza Blueprint Suizo (`:8080 ↔ :8081`, cabecera HTTP `Permissions-Policy` + `allow="language-model"` y `postMessage` verificado)
+
 ## Workshop DevFest Pereira 2026: Construyendo IA Confiable a 100 MPH
 
 - [Presentación del Workshop (37 diapositivas, ES/EN)](slides-trustable-ai/index.html?lang=es)
