@@ -109,7 +109,7 @@
         "id": "stream-garden",
         "title": "Streaming y AbortController",
         "hook": "Transmite chunks incrementales con telemetría en vivo, aborta a mitad con AbortController, conserva la salida parcial y libera sesiones en finally.",
-        "action": "Inicia el stream simulado o nativo, pulsa Cancelar a mitad para inspeccionar AbortError y verifica 0 sesiones fugadas.",
+        "action": "Inicia un stream nativo con LanguageModel, pulsa Cancelar a mitad para inspeccionar AbortError y verifica 0 sesiones fugadas.",
         "lesson": "Pasa un AbortSignal a create() y promptStreaming(), conserva la salida parcial ante AbortError y destruye sesiones en finally y pagehide."
       },
       {

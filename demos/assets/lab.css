@@ -443,15 +443,12 @@ body[data-demo="stream-garden"] textarea#input{background:#05080f;border:1.5px s
 body[data-demo="stream-garden"] textarea#input:focus-visible{outline:2px solid #06b6d4;border-color:#06b6d4}
 .lc-sg-section-label{font:700 11px/1 'Roboto Mono',monospace;color:#94a3b8;letter-spacing:.07em}
 .lc-sg-mode-actions{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button.lc-sg-btn-live{background:#065f46;border:1.5px solid #10b981;color:#ecfdf5;border-radius:6px;font-size:14px;font-weight:700;padding:11px 12px}
+button.lc-sg-btn-live{background:#065f46;border:1.5px solid #10b981;color:#ecfdf5;border-radius:6px;font-size:14.5px;font-weight:700;padding:12px 14px}
 button.lc-sg-btn-live:hover:not(:disabled){background:#047857}
-button.secondary.lc-sg-btn-sim{background:#0e2a3a;border:1.5px solid #06b6d4;color:#cffafe;border-radius:6px;font-size:14px;font-weight:700;padding:11px 12px}
-button.secondary.lc-sg-btn-sim:hover:not(:disabled){background:#153e54}
-.lc-sg-kill-wrap{display:flex;flex-direction:column;gap:6px}
-button.secondary.lc-sg-kill{width:100%;background:#e11d48;border:1.5px solid #fb7185;color:#fff;border-radius:6px;font-size:15px;font-weight:700;padding:13px 16px;letter-spacing:.02em;box-shadow:0 0 18px rgba(225,29,72,.35)}
+button.secondary.lc-sg-kill{width:100%;background:#e11d48;border:1.5px solid #fb7185;color:#fff;border-radius:6px;font-size:14.5px;font-weight:700;padding:12px 14px;letter-spacing:.01em;box-shadow:0 0 18px rgba(225,29,72,.35)}
 button.secondary.lc-sg-kill:hover:not(:disabled){background:#be123c}
 button.secondary.lc-sg-kill:disabled{background:#1e293b;border-color:#334155;color:#94a3b8;box-shadow:none;opacity:.85;cursor:not-allowed}
-.lc-sg-kill-meta{font:400 11.5px/1.2 'Roboto Mono',monospace;color:#94a3b8;text-align:center}
+.lc-sg-kill-meta{font:400 11.5px/1.3 'Roboto Mono',monospace;color:#94a3b8;text-align:center}
 
 .lc-sg-guard-card{padding:12px 14px;border:1px solid #1f2937;border-left:3px solid #10b981;border-radius:6px;background:#0b1220}
 .lc-sg-guard-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;font-size:13px}
@@ -469,7 +466,6 @@ button.secondary.lc-sg-kill:disabled{background:#1e293b;border-color:#334155;col
 
 .lc-sg-live-pill{font:700 11.5px/1 'Roboto Mono',monospace;padding:5px 10px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#94a3b8}
 .lc-sg-live-pill.is-live{background:#052e23;border-color:#10b981;color:#6ee7b7}
-.lc-sg-live-pill.is-sim{background:#082330;border-color:#06b6d4;color:#67e8f9}
 .lc-sg-live-pill.is-aborted{background:#2c1a07;border-color:#f59e0b;color:#fde68a}
 .lc-sg-live-pill.is-done{background:#052e23;border-color:#10b981;color:#a7f3d0}
 .lc-sg-live-pill.is-err{background:#2d0b16;border-color:#f43f5e;color:#fda4af}
@@ -477,6 +473,16 @@ button.secondary.lc-sg-kill:disabled{background:#1e293b;border-color:#334155;col
 .lc-sg-abort-banner{padding:11px 14px;border:1.5px solid #f59e0b;border-radius:6px;background:#2c1a07;color:#fde68a;display:flex;flex-direction:column;gap:3px;font-size:13.5px}
 .lc-sg-abort-banner[hidden]{display:none}
 .lc-sg-abort-banner span{font-size:12.5px;color:#fcd34d}
+
+.lc-sg-error-callout{padding:12px 14px;border:1.5px solid #f43f5e;border-radius:6px;background:#2a0a14;color:#fecdd3;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.lc-sg-error-callout[hidden]{display:none}
+.lc-sg-error-callout p{margin:0;font-size:12.5px;color:#fda4af;line-height:1.4}
+.lc-sg-error-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button.lc-mini-copy.lc-mini-copy-dark{background:#111827;border-color:#475569;color:#e2e8f0}
+button.lc-mini-copy.lc-mini-copy-dark code{color:#67e8f9}
+button.lc-mini-copy.lc-mini-copy-dark:hover:not(:disabled){border-color:#06b6d4;background:#0e2a3a}
+button.lc-mini-copy.lc-mini-copy-dark[data-copied="true"]{border-color:#10b981;background:#10b981;color:#042f2e}
+button.lc-mini-copy.lc-mini-copy-dark[data-copied="true"] code{color:#042f2e}
 
 .lc-sg-meters{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.75fr) minmax(0,.75fr);gap:10px}
 .lc-sg-meter{padding:10px 12px;border:1px solid #1f2937;border-radius:6px;background:#0b1220;display:flex;flex-direction:column;gap:4px;min-width:0}

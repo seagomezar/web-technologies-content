@@ -291,8 +291,8 @@ TALK.slides.push(
     subtitle: 'Disparamos tokens en streaming, congelamos la onda con Cancelar y verificamos cero sesiones activas.',
     minutes: 2.5,
     steps: [
-      'Inicia un flujo (stream nativo de LanguageModel o modo ensayo determinista para auditorio).',
-      'Deja llegar los primeros chunks y pulsa «Cancel (AbortController)» justo a mitad de frase.',
+      'Pulsa «Streaming con LanguageModel» para abrir una sesión real y recibir tokens con LanguageModel.promptStreaming().',
+      'Deja llegar los primeros chunks y pulsa «Cancelar (AbortController)» justo a mitad de frase.',
       'Observa el osciloscopio congelado, el texto parcial preservado, AbortError limpio y el recibo finally { destroy() }.',
     ],
     watchTitle: 'Qué observar en vivo',
@@ -304,7 +304,7 @@ TALK.slides.push(
     ],
     builds: [],
     notes: [
-      'Probémoslo en vivo en el Demo 02: Stream Garden. Soporta tanto LanguageModel.promptStreaming() real como modo de ensayo determinista.\n\nArranco el stream, vemos latir el osciloscopio chunk a chunk y pulso Cancelar a mitad de respuesta. Observa tres resultados inmediatos: la onda se congela marcando el chunk exacto del corte, el texto que el usuario ya leyó se conserva intacto sin error rojo, y el libro de higiene de memoria confirma finally { session.destroy() } con cero sesiones activas.',
+      'Probémoslo en vivo en el Demo 02: Stream Garden, corriendo directamente contra la API nativa LanguageModel.promptStreaming() de Chrome.\n\nArranco el stream con un clic, vemos latir el osciloscopio chunk a chunk y pulso Cancelar (AbortController) a mitad de respuesta. Observa tres resultados inmediatos: la onda se congela marcando el chunk exacto del corte, el texto que el usuario ya leyó se conserva intacto sin error rojo, y el libro de higiene de memoria confirma finally { session.destroy() } con cero sesiones activas.',
     ],
   },
 

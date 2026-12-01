@@ -931,11 +931,10 @@
   }
 
   /* =========================================================================
-     DEMO 02 · stream-garden — Dark Telemetry Oscilloscope Studio (V2)
+     DEMO 02 · stream-garden — Dark Telemetry Oscilloscope Studio (Native Only)
      ========================================================================= */
   if (id === 'stream-garden') {
     let controller = null;
-    let rehearsalTimer = null;
     let waveSamples = [];
 
     const streamDrawer = setupDrawerHtml({
@@ -943,8 +942,8 @@
       title: t('Quick Setup · Chrome Built-in AI (Prompt API)', 'Setup rápido · Chrome Built-in AI (Prompt API)'),
       badge: t('Chrome 148+ Stable · 0 flags required', 'Chrome 148+ estable · 0 flags requeridos'),
       intro: t(
-        'LanguageModel.promptStreaming() is stable in Chrome 148+ desktop with 0 flags (≥22 GB free disk). Use these diagnostic pages to inspect Gemini Nano status or try the Simulated stream in any browser.',
-        'LanguageModel.promptStreaming() es estable en Chrome 148+ de escritorio sin flags (≥22 GB libres). Usa estas páginas de diagnóstico para revisar Gemini Nano o prueba Simular stream en cualquier navegador.'
+        'LanguageModel.promptStreaming() is stable in Chrome 148+ desktop with 0 flags (≥22 GB free disk). Use these diagnostic pages to inspect Gemini Nano status and hardware eligibility.',
+        'LanguageModel.promptStreaming() es estable en Chrome 148+ de escritorio sin flags (≥22 GB libres). Usa estas páginas de diagnóstico para revisar el estado y la elegibilidad de Gemini Nano.'
       ),
       flags: [
         { value: 'chrome://on-device-internals', note: t('Broker State, eligibility & model size', 'Broker State, elegibilidad y tamaño del modelo') },
@@ -984,16 +983,12 @@
         <label for="input">${t('Prompt', 'Prompt de entrada')}</label>
         <textarea id="input">Explain why streaming responses should support AbortController cancellation, in three short paragraphs.</textarea>
 
-        <div class="lc-sg-section-label">${t('STREAMING MODE', 'MODO DE STREAMING')}</div>
+        <div class="lc-sg-section-label">${t('NATIVE EXECUTION & ABORT CONTROL', 'EJECUCIÓN NATIVA Y CANCELACIÓN')}</div>
         <div class="actions lc-sg-mode-actions">
-          <button type="button" id="live" class="lc-sg-btn-live">${t('Stream with LanguageModel', 'Stream con LanguageModel')}</button>
-          <button type="button" id="rehearse" class="secondary lc-sg-btn-sim">${t('Simulate stream', 'Simular stream')}</button>
-        </div>
-
-        <div class="lc-sg-kill-wrap">
+          <button type="button" id="live" class="lc-sg-btn-live">${t('Stream with LanguageModel', 'Streaming con LanguageModel')}</button>
           <button type="button" id="cancel" class="secondary lc-sg-kill" disabled>${t('Cancel (AbortController)', 'Cancelar (AbortController)')}</button>
-          <div class="lc-sg-kill-meta" data-original>controller.abort() → DOMException("AbortError")</div>
         </div>
+        <div class="lc-sg-kill-meta" data-original>LanguageModel.promptStreaming(prompt, { signal }) · controller.abort() → AbortError</div>
 
         <div class="lc-sg-guard-card">
           <div class="lc-sg-guard-top">
@@ -1034,9 +1029,19 @@
           <span>${t('Generation stopped immediately without throwing an unhandled error or leaking the active session.', 'La generación se detuvo de inmediato sin error fatal ni fuga de la sesión activa.')}</span>
         </div>
 
+        <div id="sg-error-callout" class="lc-sg-error-callout" hidden>
+          <strong id="sg-error-title">⚠ ${t('LanguageModel is unavailable in this browser profile', 'LanguageModel no está disponible en este perfil de Chrome')}</strong>
+          <p id="sg-error-desc">${t('Requires Chrome 148+ desktop with ≥22 GB free disk and GPU >4 GB VRAM (or 16 GB RAM + 4 CPU cores). Check broker eligibility:', 'Requiere Chrome 148+ de escritorio con ≥22 GB libres y GPU >4 GB VRAM (o 16 GB RAM + 4 núcleos). Revisa elegibilidad del broker:')}</p>
+          <div class="lc-sg-error-actions">
+            <button type="button" class="lc-mini-copy lc-mini-copy-dark" data-copy="chrome://on-device-internals"><code data-original>chrome://on-device-internals</code> <span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+            <button type="button" class="lc-mini-copy lc-mini-copy-dark" data-copy="chrome://components"><code data-original>chrome://components</code> <span data-copy-label>${t('Copy', 'Copiar')}</span></button>
+            <a class="lc-doc-link" href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noreferrer">Prompt API ↗</a>
+          </div>
+        </div>
+
         <div class="lc-sg-meters">
           <div class="lc-sg-meter lc-sg-meter-mode">
-            <span class="lc-sg-meter-k">${t('ACTIVE MODE', 'MODO ACTIVO')}</span>
+            <span class="lc-sg-meter-k">${t('ACTIVE API', 'API ACTIVA')}</span>
             <span class="result-label lc-sg-mode-val" id="mode-label">Ready</span>
           </div>
           <div class="lc-sg-meter">
@@ -1087,52 +1092,44 @@
 
     bindCopyDelegation(app);
 
-    const startRehearsal = {
-      target: 'rehearsing',
-      assign: () => ({ mode: 'rehearsal', chunks: 0, characters: 0, lastAbortChunk: null, lastError: null })
-    };
     const startLive = {
       target: 'streaming',
-      assign: () => ({ mode: 'live', chunks: 0, characters: 0, lastAbortChunk: null, lastError: null })
+      assign: () => ({ chunks: 0, characters: 0, downloadPercent: null, downloadPhase: null, lastAbortChunk: null, lastError: null })
     };
     const recordChunk = (ctx, part) => ({
       chunks: (ctx.chunks || 0) + 1,
-      characters: (ctx.characters || 0) + part.length
+      characters: (ctx.characters || 0) + part.length,
+      downloadPercent: null,
+      downloadPhase: null
     });
 
     const streamMachine = createMachine({
       id: 'stream-garden',
       initial: 'idle',
       host: app,
-      context: { mode: null, chunks: 0, characters: 0, lastAbortChunk: null, lastError: null },
+      context: { chunks: 0, characters: 0, downloadPercent: null, downloadPhase: null, lastAbortChunk: null, lastError: null },
       states: {
-        idle: { on: { START_REHEARSAL: startRehearsal, START_STREAM: startLive } },
-        rehearsing: {
-          busy: true,
-          on: {
-            CHUNK: { target: 'rehearsing', assign: recordChunk },
-            COMPLETE: 'completed',
-            ABORT: { target: 'aborted', assign: ctx => ({ lastAbortChunk: ctx.chunks }) },
-            FAIL: { target: 'error', assign: (_, lastError) => ({ lastError }) }
-          }
-        },
+        idle: { on: { START_STREAM: startLive } },
         streaming: {
           busy: true,
           on: {
+            DOWNLOAD_PROGRESS: {
+              target: 'streaming',
+              assign: (_, info) => ({ downloadPercent: info?.pct ?? 0, downloadPhase: info?.phase ?? 'downloading' })
+            },
             CHUNK: { target: 'streaming', assign: recordChunk },
             COMPLETE: 'completed',
             ABORT: { target: 'aborted', assign: ctx => ({ lastAbortChunk: ctx.chunks }) },
             FAIL: { target: 'error', assign: (_, lastError) => ({ lastError }) }
           }
         },
-        completed: { on: { START_REHEARSAL: startRehearsal, START_STREAM: startLive } },
-        aborted: { on: { START_REHEARSAL: startRehearsal, START_STREAM: startLive } },
-        error: { on: { START_REHEARSAL: startRehearsal, START_STREAM: startLive } }
+        completed: { on: { START_STREAM: startLive } },
+        aborted: { on: { START_STREAM: startLive } },
+        error: { on: { START_STREAM: startLive } }
       },
       onTransition(snap, meta) {
-        const active = snap.state === 'rehearsing' || snap.state === 'streaming';
+        const active = snap.state === 'streaming';
         $('#live').disabled = active;
-        $('#rehearse').disabled = active;
         $('#cancel').disabled = !active;
         $('#result')?.setAttribute('aria-busy', active ? 'true' : 'false');
         syncStreamUI(snap, meta);
@@ -1203,25 +1200,21 @@
       const badge = $('#sg-hygiene-badge');
       const note = $('#sg-hygiene-note');
       if (card && badge && note) {
-        const isStreaming = state === 'streaming' || state === 'rehearsing';
+        const isStreaming = state === 'streaming';
         card.classList.toggle('is-armed', isStreaming);
         card.classList.toggle('is-clean', !isStreaming && (state === 'aborted' || state === 'completed'));
         if (isStreaming) {
           badge.textContent = t('finally { destroy() } armed', 'finally { destroy() } armado');
           badge.className = 'lc-sg-hygiene-badge is-armed';
-          note.textContent = state === 'streaming'
-            ? t('Native session active; AbortSignal and finally { session.destroy() } are armed.', 'Sesión nativa activa; AbortSignal y finally { session.destroy() } están armados.')
-            : t('Simulated timer active; AbortSignal cancels timers cleanly without allocating VRAM.', 'Temporizador simulado activo; AbortSignal detiene el timer limpiamente sin asignar VRAM.');
+          note.textContent = t('Native LanguageModel session active; AbortSignal and finally { session.destroy() } are armed.', 'Sesión nativa de LanguageModel activa; AbortSignal y finally { session.destroy() } están armados.');
         } else if (state === 'aborted') {
           badge.textContent = `✓ ${t('Clean exit · 0 leaks', 'Salida limpia · 0 fugas')}`;
           badge.className = 'lc-sg-hygiene-badge is-clean';
-          note.textContent = pool.destroyedTotal > 0
-            ? t(`session.destroy() executed automatically in finally (${pool.createdTotal} created, ${pool.destroyedTotal} destroyed, 0 leaks).`, `session.destroy() ejecutado automáticamente en finally (${pool.createdTotal} creadas, ${pool.destroyedTotal} destruidas, 0 fugas).`)
-            : t('AbortSignal stopped the local timer cleanly and released the controller (0 active sessions).', 'AbortSignal detuvo limpiamente el temporizador local y liberó el controlador (0 sesiones activas).');
+          note.textContent = t(`session.destroy() executed automatically in finally (${pool.createdTotal} created, ${pool.destroyedTotal} destroyed, 0 leaks).`, `session.destroy() ejecutado automáticamente en finally (${pool.createdTotal} creadas, ${pool.destroyedTotal} destruidas, 0 fugas).`);
         } else if (state === 'completed') {
           badge.textContent = `✓ ${t('Released · 0 leaks', 'Liberada · 0 fugas')}`;
           badge.className = 'lc-sg-hygiene-badge is-clean';
-          note.textContent = t('Stream finished cleanly and finally released all resources with 0 memory leaks.', 'El stream finalizó limpiamente y el bloque finally liberó todos los recursos con 0 fugas.');
+          note.textContent = t('Native stream finished cleanly and finally released the session with 0 memory leaks.', 'El stream nativo finalizó limpiamente y el bloque finally liberó la sesión con 0 fugas.');
         } else {
           badge.textContent = `✓ ${t('0 leaks', '0 fugas')}`;
           badge.className = 'lc-sg-hygiene-badge is-clean';
@@ -1231,13 +1224,14 @@
 
     function syncStreamUI(snap, meta) {
       const { state, context } = snap;
-      const active = state === 'streaming' || state === 'rehearsing';
+      const active = state === 'streaming';
       const aborted = state === 'aborted';
+      const failed = state === 'error';
 
       const fsmLed = $('#sg-led-fsm');
       if (fsmLed) {
         fsmLed.innerHTML = `<i aria-hidden="true"></i><code>FSM: ${state}${active ? ' (busy)' : ''}</code>`;
-        fsmLed.className = `lc-sg-led ${active ? 'tone-live' : aborted ? 'tone-amber' : state === 'error' ? 'tone-red' : 'tone-idle'}`;
+        fsmLed.className = `lc-sg-led ${active ? 'tone-live' : aborted ? 'tone-amber' : failed ? 'tone-red' : 'tone-idle'}`;
       }
 
       const sigLed = $('#sg-led-signal');
@@ -1249,19 +1243,16 @@
 
       const livePill = $('#sg-live-pill');
       if (livePill) {
-        if (state === 'streaming') {
+        if (active) {
           livePill.textContent = `● ${t('LIVE STREAMING', 'STREAM EN VIVO')}`;
           livePill.className = 'lc-sg-live-pill is-live';
-        } else if (state === 'rehearsing') {
-          livePill.textContent = `● ${t('SIMULATED STREAM', 'STREAM SIMULADO')}`;
-          livePill.className = 'lc-sg-live-pill is-sim';
         } else if (aborted) {
           livePill.textContent = t('ABORTED · PRESERVED', 'ABORTADO · PRESERVADO');
           livePill.className = 'lc-sg-live-pill is-aborted';
         } else if (state === 'completed') {
           livePill.textContent = `✓ ${t('COMPLETED', 'COMPLETADO')}`;
           livePill.className = 'lc-sg-live-pill is-done';
-        } else if (state === 'error') {
+        } else if (failed) {
           livePill.textContent = t('ERROR', 'ERROR');
           livePill.className = 'lc-sg-live-pill is-err';
         } else {
@@ -1271,13 +1262,24 @@
       }
 
       if ($('#sg-abort-banner')) $('#sg-abort-banner').hidden = !aborted;
+      if ($('#sg-error-callout')) {
+        $('#sg-error-callout').hidden = !failed;
+        if (failed && context.lastError && $('#sg-error-title')) {
+          $('#sg-error-title').textContent = `⚠ ${context.lastError}`;
+        }
+      }
       if ($('#sg-partial-tag')) $('#sg-partial-tag').hidden = !aborted;
       if ($('#sg-chunks')) $('#sg-chunks').textContent = String(context.chunks || 0);
       if ($('#sg-chars')) $('#sg-chars').textContent = String(context.characters || 0);
 
       if ($('#sg-scope-meta')) {
-        if (active) {
-          $('#sg-scope-meta').textContent = `${t('Chunk', 'Chunk')} #${context.chunks || 0} · ${context.mode === 'rehearsal' ? '65ms timer' : 'AsyncIterator'}`;
+        if (active && context.downloadPhase && context.chunks === 0) {
+          const pct = context.downloadPercent ?? 0;
+          $('#sg-scope-meta').textContent = context.downloadPhase === 'loading'
+            ? t(`Loading Gemini Nano into memory… (${pct}%)`, `Cargando Gemini Nano en memoria… (${pct}%)`)
+            : t(`Downloading Gemini Nano… (${pct}%)`, `Descargando Gemini Nano… (${pct}%)`);
+        } else if (active) {
+          $('#sg-scope-meta').textContent = `${t('Chunk', 'Chunk')} #${context.chunks || 0} · LanguageModel AsyncIterator`;
         } else if (aborted) {
           $('#sg-scope-meta').textContent = `ABORT @ chunk #${context.lastAbortChunk ?? context.chunks ?? 0}`;
         } else if (state === 'completed') {
@@ -1301,66 +1303,46 @@
       }
     }
 
-    const waitChunk = (ms, signal) => new Promise((resolve, reject) => {
-      if (signal.aborted) {
-        reject(new DOMException('Stream aborted.', 'AbortError'));
-        return;
-      }
-      const onAbort = () => {
-        clearTimeout(rehearsalTimer);
-        rehearsalTimer = null;
-        reject(new DOMException('Stream aborted.', 'AbortError'));
-      };
-      rehearsalTimer = setTimeout(() => {
-        rehearsalTimer = null;
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      }, ms);
-      signal.addEventListener('abort', onAbort, { once: true });
-    });
-
     $('#cancel').addEventListener('click', () => controller?.abort());
 
-    async function stream(rehearsal) {
-      const startEvent = rehearsal ? 'START_REHEARSAL' : 'START_STREAM';
-      if (!streamMachine.can(startEvent)) return;
+    async function stream() {
+      if (!streamMachine.can('START_STREAM')) return;
       waveSamples = [];
       controller = new AbortController();
       const signal = controller.signal;
-      streamMachine.send(startEvent);
-      result('', rehearsal ? 'Simulated stream (local timer)' : 'LanguageModel.promptStreaming()');
+      streamMachine.send('START_STREAM');
+      result('', 'LanguageModel.promptStreaming()');
       try {
-        if (rehearsal) {
-          const text = 'Streaming output lets the UI render tokens incrementally as they arrive.\n\nPassing an AbortSignal allows the user to cancel generation immediately and free the underlying session.';
-          for (const part of text.match(/\S+\s*/g)) {
-            if (signal.aborted) throw new DOMException('Stream aborted.', 'AbortError');
-            $('#result').textContent += part;
-            waveSamples.push(part.trim().length || 2);
-            streamMachine.send('CHUNK', part);
-            await waitChunk(65, signal);
-          }
-        } else {
-          await withSession('LanguageModel', {}, async s => {
+        await withSession(
+          'LanguageModel',
+          {},
+          async s => {
             for await (const chunk of s.promptStreaming($('#input').value, { signal })) {
+              if (signal.aborted) throw new DOMException('Stream aborted.', 'AbortError');
               $('#result').textContent += chunk;
               waveSamples.push(String(chunk).trim().length || 3);
               streamMachine.send('CHUNK', chunk);
             }
-          }, signal);
-        }
+          },
+          signal,
+          {
+            skipAvailabilityCheck: true,
+            onProgress(info) {
+              streamMachine.send('DOWNLOAD_PROGRESS', info);
+            }
+          }
+        );
         streamMachine.send('COMPLETE');
-        status(rehearsal ? 'Simulated stream complete.' : 'Native stream complete; session released.');
+        status('Native stream complete; session released.');
       } catch (e) {
-        if (e.name === 'AbortError') {
+        if (e?.name === 'AbortError') {
           streamMachine.send('ABORT');
           status('Aborted via AbortController; partial output preserved.', false);
         } else {
-          streamMachine.send('FAIL', e.message);
-          status(e.message, true);
+          streamMachine.send('FAIL', e?.message || 'LanguageModel stream failed.');
+          status(e?.message || 'LanguageModel stream failed.', true);
         }
       } finally {
-        clearTimeout(rehearsalTimer);
-        rehearsalTimer = null;
         controller = null;
         syncStreamUI(streamMachine.getSnapshot());
       }
@@ -1368,11 +1350,8 @@
 
     machines.get('ai-session-pool')?.subscribe(() => syncStreamPoolUI(streamMachine.getState()));
     syncStreamUI(streamMachine.getSnapshot());
-    run('#live', () => stream(false));
-    run('#rehearse', () => stream(true));
+    run('#live', stream);
     addEventListener('pagehide', () => {
-      clearTimeout(rehearsalTimer);
-      rehearsalTimer = null;
       controller?.abort();
     });
   }

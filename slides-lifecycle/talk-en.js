@@ -317,7 +317,7 @@ window.TALK_EN = {
       title: 'Clean mid-stream abort in live action.',
       subtitle: 'Stream tokens, freeze the oscilloscope wave with Cancel, and confirm zero active sessions.',
       steps: [
-        'Start streaming (native LanguageModel.promptStreaming or deterministic stage rehearsal).',
+        'Click "Stream with LanguageModel" to open a real session and stream tokens via LanguageModel.promptStreaming().',
         'Let the first chunks arrive, then click "Cancel (AbortController)" mid-sentence.',
         'Inspect the frozen oscilloscope wave, preserved partial text, clean AbortError state, and finally { destroy() } receipt.',
       ],
@@ -328,7 +328,7 @@ window.TALK_EN = {
         'Emerald memory-hygiene ledger: created === destroyed (0 leaks) + Flags drawer.',
       ],
       notes: [
-        'Let us run Demo 02: Stream Garden, supporting both native LanguageModel.promptStreaming() and deterministic rehearsal mode.\n\nI start the stream, watch the oscilloscope pulse chunk by chunk, and hit Cancel mid-sentence. Three immediate wins: the wave freezes on the exact abort chunk, partial output stays readable with zero fatal error banner, and the memory ledger confirms finally { session.destroy() } with zero active sessions.',
+        'Let us run Demo 02: Stream Garden, running directly against Chrome’s native LanguageModel.promptStreaming() API.\n\nI start the live stream, watch the oscilloscope pulse chunk by chunk, and click Cancel (AbortController) mid-sentence. Three immediate wins: the wave freezes on the exact abort chunk, partial output stays readable with zero fatal error banner, and the memory ledger confirms finally { session.destroy() } with zero active sessions.',
       ],
     },
     {

@@ -51,7 +51,7 @@ La última propuesta es un experimento conceptual con Prompt API documentada; no
 Ninguna página crea modelos automáticamente ni usa un modelo remoto de respaldo.
 Las acciones nativas están identificadas.
 El navegador puede descargar un modelo cuando el visitante solicita el procesamiento nativo.
-Las referencias por coincidencia de palabras, las reglas y los ensayos de transmisión se distinguen de la inferencia nativa.
+Las referencias por coincidencia de palabras y las reglas se distinguen de la inferencia nativa.
 Consulta la documentación enlazada en cada demo antes de cambiar flags o prometer soporte.
 La investigación refleja la revisión del 23 de octubre de 2026; los contratos experimentales pueden cambiar.
 

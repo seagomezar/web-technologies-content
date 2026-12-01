@@ -50,7 +50,7 @@ The last proposal is a concept experiment using the documented Prompt API; it do
 No page automatically creates a model, and no hosted model fallback is configured.
 Native actions are explicitly labeled.
 The browser may download a model when a visitor requests native processing.
-An educational word-overlap baseline, rule evaluation, or streaming rehearsal is always labeled separately from native inference.
+An educational word-overlap baseline or rule evaluation is always labeled separately from native inference.
 
 Check the live documentation linked from each demo before changing flags or promising support.
 The research describes the state reviewed on 2026-10-23, and preview contracts can change.

@@ -217,9 +217,9 @@ Veámoslo en vivo en el Demo 02: Stream Garden.
 
 `[DEMO 02 · CLIC EN "ABRIR DEMO 02 ↗" PARA ABRIR stream-garden.html]`
 
-`[ACCIÓN: INICIAR STREAM Y PULSAR "Cancel (AbortController)" A MITAD DE FRASE]`
+`[ACCIÓN: PULSAR "Streaming con LanguageModel" Y LUEGO "Cancelar (AbortController)" A MITAD DE FRASE]`
 
-Arranco el stream, vemos latir el osciloscopio chunk por chunk y pulso **Cancelar** justo a mitad de frase.
+Arranco el stream directamente contra `LanguageModel.promptStreaming()`, vemos latir el osciloscopio chunk por chunk y pulso **Cancelar (AbortController)** justo a mitad de frase.
 Tres resultados claros: la onda se congela marcando el chunk del corte, el texto parcial sigue intacto sin banner rojo de error, y el libro de higiene confirma `finally { session.destroy() }` con cero sesiones activas.
 
 ---
