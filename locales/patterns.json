@@ -63,8 +63,12 @@
       "$1: $2. Preparando una sesión local…"
     ],
     [
-      "^(.+) model download: (\\d+)%\\.$",
-      "Descarga del modelo $1: $2%."
+      "^(.+) model download: (.+)\\.$",
+      "Descarga del modelo $1: $2."
+    ],
+    [
+      "^(.+) loading model into memory: (.+)\\.$",
+      "$1 cargando modelo en memoria: $2."
     ],
     [
       "^(.+) ready\\. Native local processing\\.$",

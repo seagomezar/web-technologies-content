@@ -1,0 +1,112 @@
+/* Talk content and speaker script (Opening 3 foundational slides · 4.5 min). Separate from theme and navigation. */
+window.TALK = {
+  title: 'RAG 100 % en el navegador: Embeddings en el dispositivo y umbrales de evidencia',
+  language: 'es',
+  plannedMinutes: 30,
+  defaults: {
+    structure: 'Charla práctica de 30 minutos sobre RAG y embeddings locales en Chrome: 20 diapositivas y 3 demos',
+    language: 'Spanish',
+    city: 'Bogotá',
+  },
+  sources: [
+    { title: 'Explainer: Built-in Semantic Embedder API', url: 'https://github.com/explainers-by-googlers/embedding-api' },
+    { title: 'EmbeddingGemma (embeddinggemma-300m) · Google AI', url: 'https://ai.google.dev/gemma/docs/embeddinggemma' },
+    { title: 'The Prompt API (LanguageModel) · Chrome 148 Stable', url: 'https://developer.chrome.com/docs/ai/prompt-api' },
+    { title: 'Built-in AI APIs overview & status matrix', url: 'https://developer.chrome.com/docs/ai/built-in-apis' },
+    { title: 'Get started with built-in AI · Hardware & Diagnostics', url: 'https://developer.chrome.com/docs/ai/get-started' },
+    { title: 'Built-in AI APIs: Do’s and Don’ts · Chrome for Developers', url: 'https://developer.chrome.com/docs/ai/built-in-ai-dos-donts' },
+    { title: 'Best practices for session management · Prompt API', url: 'https://developer.chrome.com/docs/ai/session-management' },
+    { title: 'Best practices to render streamed LLM responses', url: 'https://developer.chrome.com/docs/ai/render-llm-responses' },
+    { title: 'Control browser features with Permissions-Policy', url: 'https://developer.chrome.com/docs/privacy-security/permissions-policy' },
+    { title: 'W3C WebML Prompt API Spec & Explainer', url: 'https://github.com/webmachinelearning/prompt-api' },
+    { title: '@types/dom-chromium-ai · DefinitelyTyped', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-chromium-ai' },
+  ],
+  slides: [
+    {
+      id: 'opening',
+      kind: 'title',
+      title: 'RAG 100 % en el navegador:<br>busca por significado,<br>responde con evidencia.',
+      subtitle: '¿Y si buscar por intención y frenar alucinaciones no necesitara servidor?<br>De cero a SemanticEmbedder, similitud coseno y compuertas de evidencia.',
+      speaker: 'Sebastián Gómez · Google Developer Expert (Web Technologies)',
+      photo: 'assets/sebastian-gomez.jpg',
+      badge: 'assets/gde-web-badge.svg',
+      minutes: 1.5,
+      notes: [
+        'Hola, soy Sebastián Gómez, Google Developer Expert en Web Technologies. Arranco con una pregunta directa: ¿qué pasa si quieres búsqueda semántica y RAG sobre notas privadas de tus usuarios, pero sin levantar una base vectorial ni sacar un solo párrafo del navegador?\n\nSi es la primera vez que escuchas sobre SemanticEmbedder o RAG en el dispositivo, empezamos desde cero: qué es un embedding local, cómo Chrome descarga y comparte EmbeddingGemma una sola vez y qué flags necesitas hoy.\n\nDespués bajamos a producción con cuatro patrones ejecutables, tres demos en vivo y, al final, un Prompt Auditor de regalo más nuestra pregunta con premio.',
+      ],
+      builds: [],
+    },
+    {
+      id: 'cloud-vs-local-embeddings',
+      kind: 'meme',
+      eyebrow: 'Acto 1 · Fundamentos desde cero',
+      title: '¿Qué es un embedding<br>local en el navegador?',
+      subtitle: 'Un vector de números que captura intención, sin salir de tu pestaña.',
+      minutes: 1.5,
+      meme: {
+        src: 'assets/retrieval/meme-cloud-vs-local-embeddings.jpg',
+        alt: 'Escena dividida: a la izquierda una nube gris llena de archivadores con candado, cables enredados, monedas y reloj de arena; a la derecha un portátil con una ventana de navegador que muestra una red cristalina de vectores verde brillante protegida por un escudo',
+        leftLabel: 'Vector DB en la nube',
+        rightLabel: 'SemanticEmbedder (Chrome)',
+        bottom: 'Tus textos nunca salen del equipo: cero API keys, cero factura mensual y 100 % offline.',
+      },
+      points: [
+        {
+          title: 'Significado como coordenadas',
+          body: 'En vez de enviar documentos a una base vectorial externa, SemanticEmbedder devuelve un Float32Array local y privado.',
+          color: 'blue',
+          step: 1,
+        },
+      ],
+      snippet: {
+        label: 'Hola mundo en 3 líneas · SemanticEmbedder',
+        code: 'const s = await SemanticEmbedder.availability();\nconst e = await SemanticEmbedder.create();\nconst r = await e.embed(text, { taskType });',
+        focus: [1, 2, 3],
+        step: 2,
+      },
+      builds: ['Nube vs. navegador', 'Hola mundo en 3 líneas'],
+      notes: [
+        'Partamos desde lo básico. Cuando construyes búsqueda semántica o RAG en la nube, cada documento y cada pregunta viaja por red a un proveedor externo, pagas por token, mantienes una base de datos vectorial y asumes latencia de red.',
+        'Un embedding es simplemente un vector de decimales —en JavaScript un Float32Array— que ubica el significado de una frase en el espacio: ideas parecidas caen cerca aunque usen palabras distintas. Con Chrome Built-in AI ese cálculo ocurre directo en el dispositivo.',
+        'Y mira el Hola mundo en tres líneas: consultas availability(), creas el embedder con create() y llamas embed(text, { taskType }). El resto de esta charla es cómo hacer que esas tres líneas funcionen sin romper producción ni alucinar.',
+      ],
+    },
+    {
+      id: 'embeddings-how-it-works',
+      kind: 'media',
+      eyebrow: 'Acto 1 · Cómo funciona por dentro',
+      title: 'Cómo convierte Chrome<br>texto en vectores.',
+      subtitle: 'Tu sitio entrega ~2 KB de JS; Chrome cachea embeddinggemma-300m una sola vez.',
+      minutes: 1.5,
+      media: [
+        {
+          src: 'assets/retrieval/embeddings-how-it-works.gif',
+          badge: '2 KB JS → Caché compartida 1× → Float32Array → Coseno 0.91 vs 0.08',
+          tone: 'tone-ok',
+          alt: 'Animación en 4 pasos: tu sitio sirve 2 KB de JS mientras Chrome descarga embeddinggemma-300m una sola vez en caché compartida, convierte frases en vectores Float32Array y compara proximidad coseno 0.91 frente a 0.08 sin enviar datos a la red',
+          caption: 'Una sola descarga administrada por Chrome compartida entre orígenes — 0 KB enviados al servidor.',
+        },
+      ],
+      points: [
+        {
+          title: 'Sin empacar 300 MB en tu CDN',
+          body: 'Chrome gestiona embeddinggemma-300m en caché compartida entre sitios; tu app solo carga JavaScript ligero.',
+          color: 'blue',
+          step: 1,
+        },
+        {
+          title: 'Límite de 2048 tokens y ciclo limpio',
+          body: 'Divide textos largos en pasajes antes de llamar embed(); sigue siempre availability() → create() → embed() → destroy().',
+          color: 'green',
+          step: 2,
+        },
+      ],
+      builds: ['Caché compartida de Chrome', 'Chunking y ciclo de 4 pasos'],
+      notes: [
+        'La primera duda práctica siempre es el peso del bundle: "¿voy a descargar 300 megas desde mi CDN en cada página?" No. Tu app sigue sirviendo un par de kilobytes de JavaScript.',
+        'Como muestra la animación, Chrome descarga y actualiza embeddinggemma-300m una sola vez en el navegador y lo comparte entre orígenes. Dos frases con la misma intención terminan cerca en el espacio vectorial —un coseno cercano a 0.91— mientras que un tema sin relación queda lejos, cerca de 0.08, con cero bytes saliendo por red.',
+        'Dos reglas desde el minuto uno: el modelo tiene una ventana de 2048 tokens, así que tú divides documentos largos en pasajes antes de llamar embed(), y toda sesión respeta el ciclo availability(), create(), embed() y destroy().',
+      ],
+    },
+  ],
+};

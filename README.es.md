@@ -154,6 +154,14 @@ No se ha desplegado el sitio ni enviado correos, formularios o inscripciones a p
 - [Demo 02 · Streaming y AbortController (`stream-garden`)](demos/stream-garden.html?lang=es) — Estudio Oscuro de Telemetría y Osciloscopio (chunks/caracteres en vivo, corte mid-stream con salida parcial preservada y libro `finally { session.destroy() }`)
 - [Demo 03 · Política de iframes entre orígenes (`iframe-passport`)](demos/iframe-passport.html?lang=es) — Cabina Fronteriza Blueprint Suizo (`:8080 ↔ :8081`, cabecera HTTP `Permissions-Policy` + `allow="language-model"` y `postMessage` verificado)
 
+## Charla RAG 100 % en el navegador: Embeddings locales y compuertas de evidencia
+
+- [Presentación de Embeddings y RAG (20 diapositivas, ES/EN)](slides-retrieval/index.html?lang=es)
+- [Consola del Presentador (plan de 30 min)](slides-retrieval/presenter.html?lang=es)
+- [Demo 01 · Búsqueda semántica vs. léxica (`meaning-compass`)](demos/meaning-compass.html?lang=es) — Atlas Botánico Editorial (`SemanticEmbedder` asimétrico `retrieval-document` → `retrieval-query`, proyección angular coseno sin `NaN`, `downloadprogress` en 3 fases y cajón de Flags)
+- [Demo 02 · Matriz de similitud por pares (`duplicate-constellation`)](demos/duplicate-constellation.html?lang=es) — Carta Celeste Oscura (`semantic-similarity` por lote, constelación SVG Polar Cosine 2D, calibración de umbral en 0 ms e invalidación `stale` al mutar corpus)
+- [Demo 03 · RAG con compuerta de umbral (`evidence-window`)](demos/evidence-window.html?lang=es) — Archivo Forense Suizo (compuerta dura de abstención, salida exclusiva vía `textContent`, auditoría determinista de citas y libro dual `SemanticEmbedder` + `LanguageModel`)
+
 ## Workshop DevFest Pereira 2026: Construyendo IA Confiable a 100 MPH
 
 - [Presentación del Workshop (37 diapositivas, ES/EN)](slides-trustable-ai/index.html?lang=es)

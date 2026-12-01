@@ -1,0 +1,60 @@
+{
+  "checkedAt": "2026-12-01T19:39:50.685Z",
+  "deck": "slides-retrieval",
+  "checks": [
+    {
+      "name": "ES: all 20 retrieval slides (5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "status": "pass"
+    },
+    {
+      "name": "ES: Slide 4 copyable chrome:// flag pill morphs to Copied without advancing slide",
+      "status": "pass"
+    },
+    {
+      "name": "ES: all 4 retrieval code patterns execute cleanly against mocks and preserve exact focus across 3 viewports",
+      "status": "pass"
+    },
+    {
+      "name": "ES: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly",
+      "status": "pass"
+    },
+    {
+      "name": "ES: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine",
+      "status": "pass"
+    },
+    {
+      "name": "EN: all 20 retrieval slides (5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "status": "pass"
+    },
+    {
+      "name": "EN: Slide 4 copyable chrome:// flag pill morphs to Copied without advancing slide",
+      "status": "pass"
+    },
+    {
+      "name": "EN: all 4 retrieval code patterns execute cleanly against mocks and preserve exact focus across 3 viewports",
+      "status": "pass"
+    },
+    {
+      "name": "EN: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly",
+      "status": "pass"
+    },
+    {
+      "name": "EN: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine",
+      "status": "pass"
+    },
+    {
+      "name": "mockups.html restricts deck to opening 3 foundational slides and disables presenter popup",
+      "status": "pass"
+    },
+    {
+      "name": "Offline file:// mode loads local fonts, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 40 PNGs",
+      "status": "pass"
+    },
+    {
+      "name": "Zero console or page errors across all HTTP and offline flows",
+      "status": "pass"
+    }
+  ],
+  "browser": "158.0.8127.38",
+  "status": "passed"
+}

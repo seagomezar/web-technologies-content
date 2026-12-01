@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Built-in AI — Threshold-Gated RAG, Abstention &amp; Citation Audit</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      if (p.get('hud') !== '1') {
+        document.documentElement.classList.add('hud-hidden');
+      }
+    })();
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Google Sans';
+      src: url('../../slides/assets/google-sans-400.ttf') format('truetype'),
+           url('../assets/google-sans-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Google Sans';
+      src: url('../../slides/assets/google-sans-700.ttf') format('truetype'),
+           url('../assets/google-sans-700.ttf') format('truetype');
+      font-weight: 700;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Roboto Mono';
+      src: url('../../slides/assets/roboto-mono-300.ttf') format('truetype'),
+           url('../assets/roboto-mono-300.ttf') format('truetype');
+      font-weight: 300;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Roboto Mono';
+      src: url('../../slides/assets/roboto-mono-400.ttf') format('truetype'),
+           url('../assets/roboto-mono-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: block;
+    }
+
+    :root {
+      --paper: #f0f0f0;
+      --surface: #ffffff;
+      --ink: #1e1e1e;
+      --blue: #4285f4;
+      --green: #34a853;
+      --red: #ea4335;
+      --yellow: #fbbc04;
+      --pastel-blue: #c3ecf6;
+      --pastel-green: #ccf6c5;
+      --pastel-red: #f8d8d8;
+      --pastel-yellow: #ffe7a5;
+      --font-sans: 'Google Sans', 'Segoe UI', Arial, sans-serif;
+      --font-mono: 'Roboto Mono', ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%; background: var(--paper); color: var(--ink);
+      font-family: var(--font-sans); overflow: hidden; display: flex;
+      align-items: center; justify-content: center; user-select: none;
+    }
+
+    .stage {
+      position: relative; width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16)); aspect-ratio: 16 / 9;
+      background: var(--paper); overflow: hidden;
+    }
+
+    svg#scene { width: 100%; height: 100%; display: block; }
+
+    .lbl-sans { font-family: var(--font-sans); font-weight: 700; fill: var(--ink); letter-spacing: -0.02em; }
+    .lbl-mono { font-family: var(--font-mono); font-weight: 400; fill: var(--ink); letter-spacing: -0.015em; }
+    .lbl-badge { font-family: var(--font-sans); font-weight: 700; fill: var(--ink); }
+    .lbl-white { font-family: var(--font-sans); font-weight: 700; fill: #ffffff; }
+
+    .anim-el {
+      transition: opacity 0.5s var(--ease), transform 0.55s var(--ease), fill 0.4s var(--ease), stroke 0.4s var(--ease);
+    }
+    .stage[data-seek="instant"] .anim-el,
+    .stage[data-seek="instant"] .anim-el * {
+      transition: none !important; animation: none !important;
+    }
+
+    /* Top Step Rail */
+    #rail-1-bg, #rail-2-bg, #rail-3-bg, #rail-4-bg { fill: #ffffff; }
+    #rail-1-txt, #rail-2-txt, #rail-3-txt, #rail-4-txt { fill: var(--ink); }
+
+    .stage[data-beat="1"] #rail-1-bg { fill: var(--blue); }
+    .stage[data-beat="1"] #rail-1-txt { fill: #ffffff; }
+
+    .stage[data-beat="2"] #rail-1-bg { fill: var(--pastel-green); }
+    .stage[data-beat="2"] #rail-2-bg { fill: var(--red); }
+    .stage[data-beat="2"] #rail-2-txt { fill: #ffffff; }
+
+    .stage[data-beat="3"] #rail-1-bg, .stage[data-beat="3"] #rail-2-bg { fill: var(--pastel-green); }
+    .stage[data-beat="3"] #rail-3-bg { fill: var(--yellow); }
+
+    .stage[data-beat="4"] #rail-1-bg, .stage[data-beat="4"] #rail-2-bg, .stage[data-beat="4"] #rail-3-bg { fill: var(--pastel-green); }
+    .stage[data-beat="4"] #rail-4-bg { fill: var(--green); }
+    .stage[data-beat="4"] #rail-4-txt { fill: #ffffff; }
+
+    .stage[data-beat="1"] #active-tab-shape, .stage[data-beat="1"] #tab-seam { fill: var(--pastel-blue); }
+    .stage[data-beat="1"] #tab-dot { fill: var(--blue); }
+    .stage[data-beat="2"] #active-tab-shape, .stage[data-beat="2"] #tab-seam { fill: var(--pastel-red); }
+    .stage[data-beat="2"] #tab-dot { fill: var(--red); }
+    .stage[data-beat="3"] #active-tab-shape, .stage[data-beat="3"] #tab-seam { fill: var(--pastel-yellow); }
+    .stage[data-beat="3"] #tab-dot { fill: var(--yellow); }
+    .stage[data-beat="4"] #active-tab-shape, .stage[data-beat="4"] #tab-seam { fill: var(--pastel-green); }
+    .stage[data-beat="4"] #tab-dot { fill: var(--green); }
+
+    .beat-layer { opacity: 0; pointer-events: none; }
+    .stage[data-beat="1"] .only-b1 { opacity: 1; }
+    .stage[data-beat="2"] .only-b2 { opacity: 1; }
+    .stage[data-beat="3"] .only-b3 { opacity: 1; }
+    .stage[data-beat="4"] .only-b4 { opacity: 1; }
+
+    /* Live Animations (always nested inside outer positioning <g>) */
+    @keyframes dashFlow { from { stroke-dashoffset: 36; } to { stroke-dashoffset: 0; } }
+    @keyframes pulseSoft { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    @keyframes barGrow { 0% { transform: scaleX(0.15); } 60% { transform: scaleX(1); } 100% { transform: scaleX(1); } }
+
+    .stage:not([data-seek="instant"]) .flow-dash { animation: dashFlow 0.9s linear infinite; }
+    .stage:not([data-seek="instant"]) .pulse-soft { transform-origin: center; transform-box: fill-box; animation: pulseSoft 1.45s ease-in-out infinite; }
+    .stage[data-beat="1"]:not([data-seek="instant"]) .bar-grow { transform-origin: left center; transform-box: fill-box; animation: barGrow 2.2s var(--ease) both; }
+
+    .hud {
+      position: absolute; right: 22px; bottom: 14px; display: flex; align-items: center; gap: 8px;
+      padding: 6px 12px; background: rgba(255, 255, 255, 0.92); border: 2px solid var(--ink); border-radius: 999px; z-index: 10;
+    }
+    html.hud-hidden .hud { display: none !important; }
+    .hud-dots { display: flex; gap: 6px; align-items: center; }
+    .hud-dot { width: 11px; height: 11px; border-radius: 50%; border: 1.8px solid var(--ink); background: var(--paper); cursor: pointer; padding: 0; }
+    .hud-dot[aria-current="true"] { background: var(--blue); transform: scale(1.15); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-el, .anim-el * { transition-duration: 0.01ms !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage" data-beat="1">
+    <svg id="scene" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Threshold-gated RAG with abstention floor, citation audit, and session cleanup">
+      <defs>
+        <pattern id="paper-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+          <circle cx="12" cy="12" r="1.4" fill="#d4d4d4" />
+        </pattern>
+
+        <marker id="arrow-blue" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#4285f4" />
+        </marker>
+        <marker id="arrow-green" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#34a853" />
+        </marker>
+        <marker id="arrow-amber" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#d99400" />
+        </marker>
+        <marker id="arrow-red" viewBox="0 0 14 14" refX="10" refY="7" markerWidth="9" markerHeight="9" orient="auto">
+          <path d="M 1 2 L 12 7 L 1 12 L 3.8 7 Z" fill="#ea4335" />
+        </marker>
+
+        <g id="check-badge">
+          <circle cx="0" cy="0" r="14" fill="#34a853" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M -6 0.5 L -1.5 5 L 6.5 -4.5" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+
+        <g id="icon-llm-chip">
+          <line x1="-28" y1="-9" x2="-20" y2="-9" stroke="#1e1e1e" stroke-width="2.6" stroke-linecap="round" />
+          <line x1="-28" y1="9" x2="-20" y2="9" stroke="#1e1e1e" stroke-width="2.6" stroke-linecap="round" />
+          <line x1="20" y1="-9" x2="28" y2="-9" stroke="#1e1e1e" stroke-width="2.6" stroke-linecap="round" />
+          <line x1="20" y1="9" x2="28" y2="9" stroke="#1e1e1e" stroke-width="2.6" stroke-linecap="round" />
+          <rect x="-20" y="-20" width="40" height="40" rx="9" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.6" />
+          <path d="M 0 -12 L 3.5 -3.5 L 12 0 L 3.5 3.5 L 0 12 L -3.5 3.5 L -12 0 L -3.5 -3.5 Z" fill="#4285f4" stroke="#1e1e1e" stroke-width="1.6" stroke-linejoin="round" />
+        </g>
+
+        <g id="icon-padlock">
+          <path d="M -10 -3 V -11 A 10 10 0 0 1 10 -11 V -3" fill="none" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+          <rect x="-15" y="-3" width="30" height="22" rx="5" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.8" />
+          <circle cx="0" cy="6" r="3" fill="#1e1e1e" />
+        </g>
+      </defs>
+
+      <!-- Paper Canvas Background -->
+      <rect x="0" y="0" width="1600" height="900" fill="#f0f0f0" />
+      <rect x="0" y="0" width="1600" height="900" fill="url(#paper-dots)" opacity="0.6" />
+
+      <!-- MAIN BROWSER SHELL -->
+      <g id="browser-shell">
+        <rect x="44" y="34" width="1512" height="832" rx="26" fill="#ffffff" stroke="#1e1e1e" stroke-width="3" />
+        <path d="M 70 34 H 1530 Q 1556 34 1556 60 V 104 H 44 V 60 Q 44 34 70 34 Z" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="3" stroke-linejoin="round" />
+
+        <circle cx="80" cy="69" r="8.5" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="106" cy="69" r="8.5" fill="#34a853" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="132" cy="69" r="8.5" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2.2" />
+        <circle cx="158" cy="69" r="8.5" fill="#ea4335" stroke="#1e1e1e" stroke-width="2.2" />
+        <text x="188" y="77" text-anchor="start" font-size="24" class="lbl-sans">Browser</text>
+
+        <g id="open-tab">
+          <path id="active-tab-shape" class="anim-el" d="M 332 106 V 62 Q 332 48 346 48 H 540 Q 554 48 554 62 V 106 Z" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.8" stroke-linejoin="round" />
+          <rect id="tab-seam" class="anim-el" x="334" y="101" width="218" height="8" fill="#c3ecf6" />
+          <circle id="tab-dot" class="anim-el" cx="364" cy="76" r="7.5" fill="#4285f4" stroke="#1e1e1e" stroke-width="2" />
+          <text x="458" y="84" text-anchor="middle" font-size="21" class="lbl-mono">Gated RAG</text>
+        </g>
+
+        <g transform="translate(578, 52)">
+          <rect x="0" y="0" width="426" height="34" rx="17" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.2" />
+          <path d="M 20 16 V 12 A 5 5 0 0 1 30 12 V 16" fill="none" stroke="#1e1e1e" stroke-width="2" />
+          <rect x="17" y="16" width="16" height="10" rx="2.5" fill="#ccf6c5" stroke="#1e1e1e" stroke-width="1.8" />
+          <rect x="48" y="13" width="146" height="8" rx="4" fill="#d0d0d0" />
+          <rect x="206" y="13" width="84" height="8" rx="4" fill="#e4e4e4" />
+        </g>
+
+        <g id="beat-rail">
+          <line x1="1186" y1="69" x2="1486" y2="69" stroke="#1e1e1e" stroke-width="2.8" />
+          <g>
+            <circle id="rail-1-bg" class="anim-el" cx="1186" cy="69" r="19" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-1-txt" class="anim-el lbl-badge" x="1186" y="76" text-anchor="middle" font-size="20">1</text>
+          </g>
+          <g>
+            <circle id="rail-2-bg" class="anim-el" cx="1286" cy="69" r="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-2-txt" class="anim-el lbl-badge" x="1286" y="76" text-anchor="middle" font-size="20">2</text>
+          </g>
+          <g>
+            <circle id="rail-3-bg" class="anim-el" cx="1386" cy="69" r="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-3-txt" class="anim-el lbl-badge" x="1386" y="76" text-anchor="middle" font-size="20">3</text>
+          </g>
+          <g>
+            <circle id="rail-4-bg" class="anim-el" cx="1486" cy="69" r="19" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.5" />
+            <text id="rail-4-txt" class="anim-el lbl-badge" x="1486" y="76" text-anchor="middle" font-size="20">4</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 1: QUERY VECTOR SCORED AGAINST [A]-[F] DOCS VIA COSINE      -->
+      <!-- ================================================================ -->
+      <g id="beat-1" class="anim-el beat-layer only-b1">
+        <!-- Left Column: Query + SemanticEmbedder -->
+        <rect x="80" y="144" width="424" height="680" rx="22" fill="#ffffff" stroke="#4285f4" stroke-width="3.2" />
+        <path d="M 102 144 H 482 Q 504 144 504 166 V 210 H 80 V 166 Q 80 144 102 144 Z" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <circle cx="120" cy="177" r="20" fill="#4285f4" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="120" y="185" text-anchor="middle" font-size="22" class="lbl-white">1</text>
+        <text x="160" y="187" text-anchor="start" font-size="27" class="lbl-sans">Query</text>
+
+        <!-- Query Box -->
+        <rect x="114" y="254" width="356" height="156" rx="18" fill="#f7fbfd" stroke="#1e1e1e" stroke-width="2.6" />
+        <rect x="144" y="294" width="244" height="15" rx="7.5" fill="#1e1e1e" opacity="0.78" />
+        <rect x="144" y="326" width="296" height="12" rx="6" fill="#4285f4" opacity="0.55" />
+        <rect x="144" y="354" width="184" height="12" rx="6" fill="#cccccc" />
+
+        <line x1="292" y1="414" x2="292" y2="478" stroke="#4285f4" stroke-width="6" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-blue)" />
+
+        <!-- SemanticEmbedder Card -->
+        <rect x="114" y="488" width="356" height="292" rx="20" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <g transform="translate(292, 594)">
+          <g class="pulse-soft">
+            <circle cx="0" cy="0" r="56" fill="#ffffff" stroke="#4285f4" stroke-width="3" />
+            <use href="#icon-llm-chip" transform="scale(1.2)" />
+          </g>
+        </g>
+        <text x="292" y="694" text-anchor="middle" font-size="25" class="lbl-mono">SemanticEmbedder</text>
+        <rect x="196" y="714" width="192" height="44" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+        <text x="292" y="743" text-anchor="middle" font-size="21" class="lbl-mono">Float32Array</text>
+
+        <!-- Center Cosine Scoring Bridge -->
+        <line x1="508" y1="490" x2="674" y2="490" stroke="#4285f4" stroke-width="6.5" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-blue)" />
+        <rect x="526" y="414" width="136" height="52" rx="26" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.8" />
+        <text x="594" y="448" text-anchor="middle" font-size="23" class="lbl-mono">cosine</text>
+
+        <!-- Right Hero: Ranked [A]-[F] Docs with Floor Line -->
+        <rect x="674" y="134" width="856" height="700" rx="28" fill="#c3ecf6" opacity="0.45" />
+        <rect x="684" y="144" width="836" height="680" rx="24" fill="#ffffff" stroke="#1e1e1e" stroke-width="3.2" />
+        <path d="M 708 144 H 1496 Q 1520 144 1520 168 V 212 H 684 V 168 Q 684 144 708 144 Z" fill="#f7f9fa" stroke="#1e1e1e" stroke-width="3" />
+        <text x="724" y="188" text-anchor="start" font-size="27" class="lbl-sans">Ranked Docs</text>
+
+        <!-- Vertical Floor Line at x=1160 -->
+        <line x1="1160" y1="242" x2="1160" y2="796" stroke="#d99400" stroke-width="4" stroke-dasharray="10 6" />
+        <rect x="1104" y="226" width="112" height="38" rx="19" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.4" />
+        <text x="1160" y="252" text-anchor="middle" font-size="20" class="lbl-mono">floor</text>
+
+        <!-- 6 Ranked Bar Rows [A]..[F] (track x=814..1394, w=580) -->
+        <!-- [A] 0.89 -->
+        <rect x="720" y="294" width="66" height="50" rx="12" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="753" y="328" text-anchor="middle" font-size="23" class="lbl-mono">[A]</text>
+        <rect x="814" y="302" width="580" height="34" rx="17" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="816" y="304" width="516" height="30" rx="15" fill="#34a853" class="bar-grow" />
+        <text x="1454" y="328" text-anchor="middle" font-size="23" class="lbl-mono">0.89</text>
+
+        <!-- [B] 0.82 -->
+        <rect x="720" y="376" width="66" height="50" rx="12" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="753" y="410" text-anchor="middle" font-size="23" class="lbl-mono">[B]</text>
+        <rect x="814" y="384" width="580" height="34" rx="17" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="816" y="386" width="474" height="30" rx="15" fill="#34a853" class="bar-grow" />
+        <text x="1454" y="410" text-anchor="middle" font-size="23" class="lbl-mono">0.82</text>
+
+        <!-- [C] 0.64 -->
+        <rect x="720" y="458" width="66" height="50" rx="12" fill="#c3ecf6" stroke="#4285f4" stroke-width="2.6" />
+        <text x="753" y="492" text-anchor="middle" font-size="23" class="lbl-mono">[C]</text>
+        <rect x="814" y="466" width="580" height="34" rx="17" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="816" y="468" width="388" height="30" rx="15" fill="#4285f4" class="bar-grow" />
+        <text x="1454" y="492" text-anchor="middle" font-size="23" class="lbl-mono">0.64</text>
+
+        <!-- [D] 0.31 -->
+        <rect x="720" y="540" width="66" height="50" rx="12" fill="#f7f9fa" stroke="#999999" stroke-width="2.2" />
+        <text x="753" y="574" text-anchor="middle" font-size="23" class="lbl-mono">[D]</text>
+        <rect x="814" y="548" width="580" height="34" rx="17" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="816" y="550" width="184" height="30" rx="15" fill="#bdbdbd" class="bar-grow" />
+        <text x="1454" y="574" text-anchor="middle" font-size="23" class="lbl-mono">0.31</text>
+
+        <!-- [E] 0.19 -->
+        <rect x="720" y="622" width="66" height="50" rx="12" fill="#f7f9fa" stroke="#999999" stroke-width="2.2" />
+        <text x="753" y="656" text-anchor="middle" font-size="23" class="lbl-mono">[E]</text>
+        <rect x="814" y="630" width="580" height="34" rx="17" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="816" y="632" width="118" height="30" rx="15" fill="#d0d0d0" class="bar-grow" />
+        <text x="1454" y="656" text-anchor="middle" font-size="23" class="lbl-mono">0.19</text>
+
+        <!-- [F] 0.11 -->
+        <rect x="720" y="704" width="66" height="50" rx="12" fill="#f7f9fa" stroke="#999999" stroke-width="2.2" />
+        <text x="753" y="738" text-anchor="middle" font-size="23" class="lbl-mono">[F]</text>
+        <rect x="814" y="712" width="580" height="34" rx="17" fill="#f0f0f0" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="816" y="714" width="72" height="30" rx="15" fill="#d8d8d8" class="bar-grow" />
+        <text x="1454" y="738" text-anchor="middle" font-size="23" class="lbl-mono">0.11</text>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 2: LOW SCORE < FLOOR -> HARD ABSTAIN GATE (0 LLM CALLS!)    -->
+      <!-- ================================================================ -->
+      <g id="beat-2" class="anim-el beat-layer only-b2">
+        <!-- Left: Weak Scores All Below Floor -->
+        <rect x="80" y="144" width="510" height="680" rx="22" fill="#fff5f5" stroke="#ea4335" stroke-width="3.2" />
+        <path d="M 102 144 H 568 Q 590 144 590 166 V 210 H 80 V 166 Q 80 144 102 144 Z" fill="#f8d8d8" stroke="#ea4335" stroke-width="3" />
+        <circle cx="120" cy="177" r="20" fill="#ea4335" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="120" y="185" text-anchor="middle" font-size="22" class="lbl-white">2</text>
+        <text x="160" y="187" text-anchor="start" font-size="26" class="lbl-sans">Weak Query</text>
+
+        <!-- Red Floor Threshold Line at x=410 -->
+        <line x1="410" y1="258" x2="410" y2="758" stroke="#ea4335" stroke-width="4.5" stroke-dasharray="10 6" />
+        <rect x="354" y="234" width="112" height="38" rx="19" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.6" />
+        <text x="410" y="260" text-anchor="middle" font-size="20" class="lbl-mono">floor</text>
+
+        <!-- Short Low Bars strictly left of floor -->
+        <rect x="114" y="328" width="60" height="48" rx="12" fill="#ffffff" stroke="#ea4335" stroke-width="2.4" />
+        <text x="144" y="361" text-anchor="middle" font-size="22" class="lbl-mono">[A]</text>
+        <rect x="192" y="336" width="300" height="32" rx="16" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="194" y="338" width="84" height="28" rx="14" fill="#ea4335" />
+        <text x="536" y="361" text-anchor="middle" font-size="22" class="lbl-mono">0.14</text>
+
+        <rect x="114" y="446" width="60" height="48" rx="12" fill="#ffffff" stroke="#ea4335" stroke-width="2.4" />
+        <text x="144" y="479" text-anchor="middle" font-size="22" class="lbl-mono">[B]</text>
+        <rect x="192" y="454" width="300" height="32" rx="16" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="194" y="456" width="58" height="28" rx="14" fill="#ea4335" />
+        <text x="536" y="479" text-anchor="middle" font-size="22" class="lbl-mono">0.09</text>
+
+        <rect x="114" y="564" width="60" height="48" rx="12" fill="#ffffff" stroke="#ea4335" stroke-width="2.4" />
+        <text x="144" y="597" text-anchor="middle" font-size="22" class="lbl-mono">[C]</text>
+        <rect x="192" y="572" width="300" height="32" rx="16" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="194" y="574" width="38" height="28" rx="14" fill="#ea4335" />
+        <text x="536" y="597" text-anchor="middle" font-size="22" class="lbl-mono">0.05</text>
+
+        <rect x="172" y="690" width="210" height="54" rx="27" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.8" />
+        <text x="277" y="725" text-anchor="middle" font-size="24" class="lbl-mono">&lt; floor</text>
+
+        <!-- Center Split Decision Gate -->
+        <line x1="594" y1="484" x2="722" y2="484" stroke="#ea4335" stroke-width="6.5" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-red)" />
+
+        <!-- Bold Red Floor Gate Diamond/Shield -->
+        <g transform="translate(804, 484)">
+          <g class="pulse-soft">
+            <path d="M 0 -74 L 74 0 L 0 74 L -74 0 Z" fill="#f8d8d8" stroke="#ea4335" stroke-width="4" stroke-linejoin="round" />
+            <text x="0" y="9" text-anchor="middle" font-size="24" class="lbl-mono">&lt; floor</text>
+          </g>
+        </g>
+
+        <!-- Blocked Upper Branch -> Locked LanguageModel (0 LLM) -->
+        <path d="M 804 406 V 292 H 966" fill="none" stroke="#999999" stroke-width="5" stroke-dasharray="8 6" opacity="0.7" />
+        <g transform="translate(894, 292)">
+          <circle cx="0" cy="0" r="24" fill="#ea4335" stroke="#1e1e1e" stroke-width="2.6" />
+          <path d="M -8 -8 L 8 8 M 8 -8 L -8 8" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
+        </g>
+
+        <rect x="974" y="172" width="546" height="248" rx="22" fill="#fafbfc" stroke="#999999" stroke-width="2.8" stroke-dasharray="10 6" opacity="0.82" />
+        <use href="#icon-padlock" transform="translate(1054, 296) scale(1.35)" />
+        <text x="1294" y="274" text-anchor="middle" font-size="29" class="lbl-mono">LanguageModel</text>
+        <rect x="1186" y="302" width="216" height="54" rx="27" fill="#f8d8d8" stroke="#ea4335" stroke-width="2.8" />
+        <text x="1294" y="338" text-anchor="middle" font-size="25" class="lbl-mono">0 LLM</text>
+
+        <!-- Safe Active Lower Branch -> ABSTAIN Hero Card -->
+        <path d="M 804 562 V 664 H 966" fill="none" stroke="#ea4335" stroke-width="6.5" stroke-linejoin="round" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-red)" />
+
+        <rect x="964" y="484" width="566" height="350" rx="28" fill="#f8d8d8" opacity="0.55" />
+        <rect x="974" y="494" width="546" height="330" rx="24" fill="#fffaf0" stroke="#ea4335" stroke-width="3.6" />
+        <g transform="translate(1247, 594)">
+          <path d="M 0 -50 L 42 -32 V 4 C 42 30, 21 46, 0 54 C -21 46, -42 30, -42 4 V -32 Z" fill="#ea4335" stroke="#1e1e1e" stroke-width="3.2" stroke-linejoin="round" />
+          <rect x="-15" y="-5" width="30" height="10" rx="5" fill="#ffffff" />
+        </g>
+        <rect x="1097" y="676" width="300" height="66" rx="33" fill="#f8d8d8" stroke="#ea4335" stroke-width="3" />
+        <text x="1247" y="719" text-anchor="middle" font-size="31" class="lbl-mono">ABSTAIN</text>
+        <text x="1247" y="790" text-anchor="middle" font-size="23" class="lbl-sans">Safe Gate</text>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 3: HIGH SCORE >= FLOOR -> TOP-3 [A][B][C] -> LanguageModel  -->
+      <!-- ================================================================ -->
+      <g id="beat-3" class="anim-el beat-layer only-b3">
+        <!-- Left: Eligible Top-3 Evidence Above Floor -->
+        <rect x="80" y="144" width="504" height="680" rx="22" fill="#f3fcf1" stroke="#34a853" stroke-width="3.2" />
+        <path d="M 102 144 H 562 Q 584 144 584 166 V 210 H 80 V 166 Q 80 144 102 144 Z" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+        <circle cx="120" cy="177" r="20" fill="#fbbc04" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="120" y="185" text-anchor="middle" font-size="22" class="lbl-badge">3</text>
+        <text x="160" y="187" text-anchor="start" font-size="26" class="lbl-sans">Evidence</text>
+
+        <!-- Green Floor Line at x=338 -->
+        <line x1="338" y1="264" x2="338" y2="750" stroke="#34a853" stroke-width="4.5" stroke-dasharray="10 6" />
+        <rect x="282" y="236" width="112" height="38" rx="19" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="338" y="262" text-anchor="middle" font-size="20" class="lbl-mono">floor</text>
+
+        <!-- 3 Passing Green Bars -->
+        <rect x="110" y="316" width="58" height="46" rx="11" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="139" y="347" text-anchor="middle" font-size="22" class="lbl-mono">[A]</text>
+        <rect x="184" y="324" width="302" height="30" rx="15" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="186" y="326" width="272" height="26" rx="13" fill="#34a853" />
+        <text x="532" y="347" text-anchor="middle" font-size="22" class="lbl-mono">0.89</text>
+
+        <rect x="110" y="408" width="58" height="46" rx="11" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="139" y="439" text-anchor="middle" font-size="22" class="lbl-mono">[B]</text>
+        <rect x="184" y="416" width="302" height="30" rx="15" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="186" y="418" width="248" height="26" rx="13" fill="#34a853" />
+        <text x="532" y="439" text-anchor="middle" font-size="22" class="lbl-mono">0.82</text>
+
+        <rect x="110" y="500" width="58" height="46" rx="11" fill="#c3ecf6" stroke="#4285f4" stroke-width="2.6" />
+        <text x="139" y="531" text-anchor="middle" font-size="22" class="lbl-mono">[C]</text>
+        <rect x="184" y="508" width="302" height="30" rx="15" fill="#ffffff" stroke="#1e1e1e" stroke-width="2" />
+        <rect x="186" y="510" width="204" height="26" rx="13" fill="#4285f4" />
+        <text x="532" y="531" text-anchor="middle" font-size="22" class="lbl-mono">0.64</text>
+
+        <!-- Dimmed Filtered Bars below -->
+        <g opacity="0.35">
+          <rect x="110" y="608" width="58" height="36" rx="9" fill="#f0f0f0" stroke="#999999" stroke-width="2" />
+          <rect x="184" y="614" width="102" height="24" rx="12" fill="#bdbdbd" />
+          <rect x="110" y="666" width="58" height="36" rx="9" fill="#f0f0f0" stroke="#999999" stroke-width="2" />
+          <rect x="184" y="672" width="66" height="24" rx="12" fill="#cccccc" />
+        </g>
+
+        <rect x="174" y="736" width="206" height="52" rx="26" fill="#ccf6c5" stroke="#34a853" stroke-width="2.8" />
+        <text x="277" y="770" text-anchor="middle" font-size="24" class="lbl-mono">≥ floor</text>
+
+        <!-- Center Open Green Gate Passing Top-3 Chips -->
+        <line x1="588" y1="432" x2="880" y2="432" stroke="#34a853" stroke-width="6.5" stroke-dasharray="10 6" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <g transform="translate(736, 432)">
+          <g class="pulse-soft">
+            <path d="M 0 -64 L 64 0 L 0 64 L -64 0 Z" fill="#ccf6c5" stroke="#34a853" stroke-width="3.8" stroke-linejoin="round" />
+            <use href="#check-badge" transform="scale(1.5)" />
+          </g>
+        </g>
+        <rect x="652" y="520" width="168" height="48" rx="24" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="736" y="552" text-anchor="middle" font-size="23" class="lbl-sans">Top 3</text>
+
+        <!-- Right Hero: LanguageModel Grounded Generation -->
+        <rect x="880" y="134" width="650" height="700" rx="28" fill="#ffe7a5" opacity="0.52" />
+        <rect x="890" y="144" width="630" height="680" rx="24" fill="#ffffff" stroke="#1e1e1e" stroke-width="3.4" />
+        <path d="M 914 144 H 1496 Q 1520 144 1520 168 V 214 H 890 V 168 Q 890 144 914 144 Z" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="3" />
+        <use href="#icon-llm-chip" transform="translate(944, 179) scale(0.85)" />
+        <text x="988" y="189" text-anchor="start" font-size="27" class="lbl-mono">LanguageModel</text>
+
+        <!-- Grounded Context Chips Dock -->
+        <rect x="932" y="256" width="546" height="114" rx="18" fill="#f3fcf1" stroke="#34a853" stroke-width="2.8" />
+        <rect x="962" y="286" width="96" height="54" rx="14" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="1010" y="322" text-anchor="middle" font-size="25" class="lbl-mono">[A]</text>
+        <rect x="1082" y="286" width="96" height="54" rx="14" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="1130" y="322" text-anchor="middle" font-size="25" class="lbl-mono">[B]</text>
+        <rect x="1202" y="286" width="96" height="54" rx="14" fill="#c3ecf6" stroke="#4285f4" stroke-width="2.6" />
+        <text x="1250" y="322" text-anchor="middle" font-size="25" class="lbl-mono">[C]</text>
+        <rect x="1324" y="290" width="128" height="46" rx="23" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+        <text x="1388" y="321" text-anchor="middle" font-size="21" class="lbl-mono">prompt()</text>
+
+        <line x1="1205" y1="374" x2="1205" y2="444" stroke="#4285f4" stroke-width="6" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-blue)" />
+
+        <!-- Grounded Draft Output Preview with inline [A] [B] citations -->
+        <rect x="932" y="456" width="546" height="320" rx="20" fill="#fafbfc" stroke="#4285f4" stroke-width="3" />
+        <rect x="968" y="502" width="318" height="18" rx="9" fill="#1e1e1e" opacity="0.82" />
+        <rect x="1302" y="492" width="68" height="38" rx="11" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="1336" y="519" text-anchor="middle" font-size="21" class="lbl-mono">[A]</text>
+
+        <rect x="968" y="566" width="388" height="18" rx="9" fill="#1e1e1e" opacity="0.65" />
+        <rect x="968" y="624" width="260" height="18" rx="9" fill="#1e1e1e" opacity="0.78" />
+        <rect x="1244" y="614" width="68" height="38" rx="11" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="1278" y="641" text-anchor="middle" font-size="21" class="lbl-mono">[B]</text>
+
+        <rect x="968" y="694" width="218" height="48" rx="24" fill="#c3ecf6" stroke="#4285f4" stroke-width="2.6" />
+        <text x="1077" y="726" text-anchor="middle" font-size="22" class="lbl-sans">Cited Draft</text>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- BEAT 4: CITATION AUDIT [A][B] + DUAL destroy() (0 LEAKS!)        -->
+      <!-- ================================================================ -->
+      <g id="beat-4" class="anim-el beat-layer only-b4">
+        <!-- TOP BAND: Deterministic Citation Audit + Safe textContent -->
+        <rect x="80" y="138" width="1440" height="316" rx="24" fill="#ffffff" stroke="#34a853" stroke-width="3.4" />
+        <path d="M 104 138 H 1496 Q 1520 138 1520 162 V 204 H 80 V 162 Q 80 138 104 138 Z" fill="#ccf6c5" stroke="#34a853" stroke-width="3" />
+        <circle cx="122" cy="171" r="20" fill="#34a853" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="122" y="179" text-anchor="middle" font-size="22" class="lbl-white">4</text>
+        <text x="162" y="181" text-anchor="start" font-size="26" class="lbl-sans">Audit</text>
+
+        <!-- Sub-box 1: Draft with [A] [B] -->
+        <rect x="122" y="236" width="368" height="184" rx="18" fill="#fafbfc" stroke="#1e1e1e" stroke-width="2.6" />
+        <text x="154" y="280" text-anchor="start" font-size="24" class="lbl-sans">Draft</text>
+        <rect x="154" y="308" width="194" height="14" rx="7" fill="#1e1e1e" opacity="0.72" />
+        <rect x="364" y="298" width="66" height="36" rx="10" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+        <text x="397" y="324" text-anchor="middle" font-size="20" class="lbl-mono">[A]</text>
+        <rect x="154" y="362" width="166" height="14" rx="7" fill="#1e1e1e" opacity="0.72" />
+        <rect x="336" y="352" width="66" height="36" rx="10" fill="#ccf6c5" stroke="#34a853" stroke-width="2.4" />
+        <text x="369" y="378" text-anchor="middle" font-size="20" class="lbl-mono">[B]</text>
+
+        <line x1="494" y1="328" x2="594" y2="328" stroke="#34a853" stroke-width="6" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <!-- Sub-box 2: Regex Citation Check -->
+        <rect x="604" y="250" width="320" height="156" rx="20" fill="#c3ecf6" stroke="#4285f4" stroke-width="3" />
+        <text x="764" y="314" text-anchor="middle" font-size="28" class="lbl-mono">/[A-F]/</text>
+        <rect x="676" y="338" width="176" height="44" rx="22" fill="#ffffff" stroke="#1e1e1e" stroke-width="2.4" />
+        <text x="764" y="367" text-anchor="middle" font-size="20" class="lbl-mono">textContent</text>
+
+        <line x1="928" y1="328" x2="1028" y2="328" stroke="#34a853" stroke-width="6" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <!-- Sub-box 3: Verified Result -->
+        <rect x="1038" y="236" width="440" height="184" rx="20" fill="#f3fcf1" stroke="#34a853" stroke-width="3.2" />
+        <g transform="translate(1118, 328)">
+          <circle cx="0" cy="0" r="44" fill="#ccf6c5" stroke="#34a853" stroke-width="3.2" />
+          <path d="M -16 2 L -4 14 L 18 -12" fill="none" stroke="#1e1e1e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="1312" y="316" text-anchor="middle" font-size="32" class="lbl-sans">Verified</text>
+        <rect x="1216" y="340" width="192" height="48" rx="24" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+        <text x="1312" y="372" text-anchor="middle" font-size="23" class="lbl-mono">[A] [B]</text>
+
+        <!-- BOTTOM BAND: Dual-Session Cleanup (Embedder + LanguageModel -> 0 leaks) -->
+        <rect x="70" y="486" width="1460" height="348" rx="28" fill="#ccf6c5" opacity="0.52" />
+        <rect x="80" y="496" width="1440" height="328" rx="24" fill="#f3fcf1" stroke="#34a853" stroke-width="3.4" />
+
+        <!-- Session 1 Release: SemanticEmbedder -->
+        <rect x="122" y="538" width="442" height="244" rx="20" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+        <rect x="150" y="566" width="118" height="36" rx="18" fill="#f7f9fa" stroke="#1e1e1e" stroke-width="2.2" />
+        <text x="209" y="591" text-anchor="middle" font-size="19" class="lbl-mono">finally</text>
+        <text x="343" y="646" text-anchor="middle" font-size="27" class="lbl-mono">SemanticEmbedder</text>
+        <rect x="208" y="684" width="270" height="62" rx="31" fill="#ccf6c5" stroke="#34a853" stroke-width="2.8" />
+        <use href="#check-badge" transform="translate(248, 715)" />
+        <text x="362" y="725" text-anchor="middle" font-size="25" class="lbl-mono">destroy()</text>
+
+        <!-- Session 1 + Session 2 Dual Release Joiner -->
+        <g transform="translate(585, 660)">
+          <circle cx="0" cy="0" r="18" fill="#ccf6c5" stroke="#34a853" stroke-width="2.6" />
+          <path d="M -7 0 H 7 M 0 -7 V 7" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" />
+        </g>
+
+        <!-- Session 2 Release: LanguageModel -->
+        <rect x="606" y="538" width="442" height="244" rx="20" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+        <rect x="634" y="566" width="118" height="36" rx="18" fill="#f7f9fa" stroke="#1e1e1e" stroke-width="2.2" />
+        <text x="693" y="591" text-anchor="middle" font-size="19" class="lbl-mono">finally</text>
+        <text x="827" y="646" text-anchor="middle" font-size="27" class="lbl-mono">LanguageModel</text>
+        <rect x="692" y="684" width="270" height="62" rx="31" fill="#ccf6c5" stroke="#34a853" stroke-width="2.8" />
+        <use href="#check-badge" transform="translate(732, 715)" />
+        <text x="846" y="725" text-anchor="middle" font-size="25" class="lbl-mono">destroy()</text>
+
+        <!-- Arrow -> Zero Leak Summary Card -->
+        <line x1="1052" y1="660" x2="1126" y2="660" stroke="#34a853" stroke-width="6.5" stroke-dasharray="9 5" class="flow-dash" marker-end="url(#arrow-green)" />
+
+        <rect x="1136" y="538" width="342" height="244" rx="22" fill="#ccf6c5" stroke="#34a853" stroke-width="3.4" />
+        <g transform="translate(1307, 620)">
+          <circle cx="0" cy="0" r="46" fill="#ffffff" stroke="#34a853" stroke-width="3.4" />
+          <path d="M -18 2 L -5 15 L 20 -13" fill="none" stroke="#34a853" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <rect x="1194" y="692" width="226" height="60" rx="30" fill="#ffffff" stroke="#34a853" stroke-width="3" />
+        <text x="1307" y="732" text-anchor="middle" font-size="29" class="lbl-mono">0 leaks</text>
+      </g>
+    </svg>
+
+    <div class="hud" id="hud" aria-label="Animation beats">
+      <div class="hud-dots" id="hud-dots">
+        <button class="hud-dot" type="button" data-goto="1" aria-label="Beat 1" aria-current="true"></button>
+        <button class="hud-dot" type="button" data-goto="2" aria-label="Beat 2"></button>
+        <button class="hud-dot" type="button" data-goto="3" aria-label="Beat 3"></button>
+        <button class="hud-dot" type="button" data-goto="4" aria-label="Beat 4"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var TOTAL_BEATS = 4;
+      var BEAT_DURATIONS = [0, 3100, 3400, 3400, 3300];
+      var stage = document.getElementById('stage');
+      var hudDots = Array.prototype.slice.call(document.querySelectorAll('.hud-dot'));
+
+      var currentBeat = 1;
+      var isPlaying = true;
+      var timerId = null;
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.animMeta = {
+        slug: 'threshold-gated-rag-flow',
+        totalBeats: TOTAL_BEATS,
+        beatNames: [
+          'cosine-doc-ranking',
+          'floor-gate-abstain-zero-llm',
+          'high-score-top3-grounded-prompt',
+          'citation-audit-dual-destroy'
+        ]
+      };
+
+      function clearLoopTimer() { if (timerId !== null) { clearTimeout(timerId); timerId = null; } }
+      function syncHud() { hudDots.forEach(function (btn, idx) { btn.setAttribute('aria-current', (idx + 1) === currentBeat ? 'true' : 'false'); }); }
+      function scheduleNext() {
+        clearLoopTimer();
+        if (!isPlaying) return;
+        timerId = setTimeout(function () {
+          setBeat(currentBeat >= TOTAL_BEATS ? 1 : currentBeat + 1, false);
+          scheduleNext();
+        }, BEAT_DURATIONS[currentBeat] || 3200);
+      }
+      function setBeat(beatNum, instant) {
+        currentBeat = Math.max(1, Math.min(TOTAL_BEATS, Math.round(Number(beatNum) || 1)));
+        if (instant) stage.setAttribute('data-seek', 'instant');
+        else stage.removeAttribute('data-seek');
+        stage.setAttribute('data-beat', String(currentBeat));
+        void stage.getBoundingClientRect();
+        syncHud();
+      }
+      window.animSeek = function (beatNumber) {
+        isPlaying = false; clearLoopTimer(); setBeat(beatNumber, true);
+        return { slug: window.animMeta.slug, beat: currentBeat, name: window.animMeta.beatNames[currentBeat - 1] };
+      };
+      window.addEventListener('keydown', function (ev) {
+        var k = ev.key;
+        if (k === 'ArrowRight' || k === ' ' || k === 'Spacebar') { ev.preventDefault(); isPlaying = false; clearLoopTimer(); setBeat(currentBeat >= TOTAL_BEATS ? 1 : currentBeat + 1, false); }
+        else if (k === 'ArrowLeft') { ev.preventDefault(); isPlaying = false; clearLoopTimer(); setBeat(currentBeat <= 1 ? TOTAL_BEATS : currentBeat - 1, false); }
+        else if (k === 'p' || k === 'P') { ev.preventDefault(); isPlaying = !isPlaying; if (isPlaying) { stage.removeAttribute('data-seek'); scheduleNext(); } else clearLoopTimer(); syncHud(); }
+        else if (k === 'r' || k === 'R') { ev.preventDefault(); setBeat(1, false); if (isPlaying) scheduleNext(); }
+        else if (k === 'h' || k === 'H') { ev.preventDefault(); document.documentElement.classList.toggle('hud-hidden'); }
+      });
+      hudDots.forEach(function (btn) { btn.addEventListener('click', function () { isPlaying = false; clearLoopTimer(); setBeat(btn.getAttribute('data-goto'), false); }); });
+
+      var bp = new URLSearchParams(window.location.search).get('beat');
+      if (bp !== null && bp !== '') window.animSeek(parseInt(bp, 10));
+      else { setBeat(1, false); if (reducedMotion) { isPlaying = false; syncHud(); } else scheduleNext(); }
+    })();
+  </script>
+</body>
+</html>

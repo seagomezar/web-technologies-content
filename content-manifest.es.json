@@ -130,7 +130,7 @@
     "stage": "Prueba para desarrolladores · SemanticEmbedder",
     "angle": "Compara la coincidencia léxica de palabras frente a embeddings vectoriales en el dispositivo, inspecciona umbrales de similitud y condiciona los prompts RAG a la evidencia recuperada.",
     "value": "Muestra cómo combinar los tipos de tarea de SemanticEmbedder con LanguageModel en flujos RAG del lado del cliente.",
-    "format": "Guía técnica + 3 demos de recuperación y fundamentación",
+    "format": "Guía de arquitectura + presentación de 30 minutos (20 diapositivas) + 3 demos de recuperación y RAG",
     "outline": [
       "Indexa documentos con taskType: \"retrieval-document\" y consultas con \"retrieval-query\".",
       "Calcula la similitud coseno y vuelve a indexar cuando cambie el modelo de embeddings.",
@@ -141,8 +141,14 @@
       12
     ],
     "sources": [
-      "https://docs.google.com/document/d/1ZB6MW8UDczm4V6ej5MorZWqFCYWwLhUs5HKxEdjP35c/edit",
-      "https://github.com/explainers-by-googlers/embedding-api"
+      "https://github.com/explainers-by-googlers/embedding-api",
+      "https://ai.google.dev/gemma/docs/embeddinggemma",
+      "https://developer.chrome.com/docs/ai/prompt-api",
+      "https://developer.chrome.com/docs/ai/get-started",
+      "https://developer.chrome.com/docs/ai/built-in-ai-dos-donts",
+      "https://developer.chrome.com/docs/ai/session-management",
+      "https://developer.chrome.com/docs/ai/render-llm-responses",
+      "https://developer.chrome.com/docs/privacy-security/permissions-policy"
     ],
     "demos": [
       {

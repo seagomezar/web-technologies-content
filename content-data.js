@@ -55,10 +55,19 @@ window.CONTENT_TOPICS = [
     subtitle:'SemanticEmbedder, cosine similarity, and threshold-gated prompting',stage:'Developer Trial · SemanticEmbedder',
     angle:'Compare lexical word overlap against on-device vector embeddings, inspect similarity thresholds, and gate RAG prompts on retrieved evidence.',
     value:'Shows how to combine SemanticEmbedder task types with LanguageModel prompting in client-side RAG pipelines.',
-    format:'Technical walkthrough + 3 retrieval & grounding demos',
+    format:'Architecture guide + 30-minute talk deck (20 slides) + 3 retrieval & grounding demos',
     outline:['Index documents with taskType: "retrieval-document" and queries with "retrieval-query".', 'Compute cosine similarity and re-index whenever the embedding model changes.', 'Use taskType: "semantic-similarity" for pairwise deduplication.', 'Abstain from calling LanguageModel when no passage clears the similarity threshold.'],
     rows:[12],
-    sources:['https://docs.google.com/document/d/1ZB6MW8UDczm4V6ej5MorZWqFCYWwLhUs5HKxEdjP35c/edit','https://github.com/explainers-by-googlers/embedding-api'],
+    sources:[
+      'https://github.com/explainers-by-googlers/embedding-api',
+      'https://ai.google.dev/gemma/docs/embeddinggemma',
+      'https://developer.chrome.com/docs/ai/prompt-api',
+      'https://developer.chrome.com/docs/ai/get-started',
+      'https://developer.chrome.com/docs/ai/built-in-ai-dos-donts',
+      'https://developer.chrome.com/docs/ai/session-management',
+      'https://developer.chrome.com/docs/ai/render-llm-responses',
+      'https://developer.chrome.com/docs/privacy-security/permissions-policy'
+    ],
     demos:[
       {id:'meaning-compass',title:'Semantic vs. Lexical Search',hook:'Rank passages by cosine similarity vs. deterministic word overlap.',action:'Run lexical search and native embedding search on the same query to compare rankings.',lesson:'Use retrieval-document and retrieval-query task hints when generating embeddings.'},
       {id:'duplicate-constellation',title:'Pairwise Similarity Matrix',hook:'Compute all-pairs similarity scores across short notes and filter by threshold.',action:'Add a note, compute similarity scores, and adjust the threshold slider.',lesson:'Cosine similarity thresholds must be calibrated to the specific embedding model.'},

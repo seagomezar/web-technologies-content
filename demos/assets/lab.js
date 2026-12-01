@@ -273,7 +273,7 @@
           hooks.onProgress?.(info, e);
           const displayPct = info.ratio > 0 && info.ratio < 0.01 ? '<1%' : `${info.pct}%`;
           status(info.phase === 'loading'
-            ? `${name} model download: ${displayPct}.`
+            ? `${name} loading model into memory: ${displayPct}.`
             : `${name} model download: ${displayPct}.`);
         });
       };
@@ -324,7 +324,7 @@
     if (released || sessionPool.getState() === 'creating') sessionPool.send('PAGEHIDE_CLEANUP', released);
   });
 
-  const prompt = (text, options = {}) => withSession('LanguageModel', {}, s => s.prompt(text, options));
+  const prompt = (text, options = {}, hooks = {}) => withSession('LanguageModel', {}, s => s.prompt(text, options), options?.signal, hooks);
   const words = s => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]+/g) || []);
   function overlap(a, b) {
     const x = words(a), y = words(b);
@@ -334,11 +334,18 @@
     if (!a?.length || a.length !== b?.length) throw new Error('Embedding dimensions differ.');
     let d = 0, x = 0, y = 0;
     for (let i = 0; i < a.length; i++) {
-      d += a[i] * b[i];
-      x += a[i] * a[i];
-      y += b[i] * b[i];
+      const va = a[i], vb = b[i];
+      if (typeof va !== 'number' || typeof vb !== 'number' || !Number.isFinite(va) || !Number.isFinite(vb)) {
+        throw new Error('Embedding vectors contain non-finite values.');
+      }
+      d += va * vb;
+      x += va * va;
+      y += vb * vb;
     }
-    return x && y ? d / Math.sqrt(x * y) : 0;
+    if (!x || !y) return 0;
+    const denom = Math.sqrt(x * y);
+    if (!Number.isFinite(denom) || denom === 0) return 0;
+    return Math.max(-1, Math.min(1, d / denom));
   }
   const download = (name, data) => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

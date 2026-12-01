@@ -130,7 +130,7 @@
     "stage": "Developer Trial · SemanticEmbedder",
     "angle": "Compare lexical word overlap against on-device vector embeddings, inspect similarity thresholds, and gate RAG prompts on retrieved evidence.",
     "value": "Shows how to combine SemanticEmbedder task types with LanguageModel prompting in client-side RAG pipelines.",
-    "format": "Technical walkthrough + 3 retrieval & grounding demos",
+    "format": "Architecture guide + 30-minute talk deck (20 slides) + 3 retrieval & grounding demos",
     "outline": [
       "Index documents with taskType: \"retrieval-document\" and queries with \"retrieval-query\".",
       "Compute cosine similarity and re-index whenever the embedding model changes.",
@@ -141,8 +141,14 @@
       12
     ],
     "sources": [
-      "https://docs.google.com/document/d/1ZB6MW8UDczm4V6ej5MorZWqFCYWwLhUs5HKxEdjP35c/edit",
-      "https://github.com/explainers-by-googlers/embedding-api"
+      "https://github.com/explainers-by-googlers/embedding-api",
+      "https://ai.google.dev/gemma/docs/embeddinggemma",
+      "https://developer.chrome.com/docs/ai/prompt-api",
+      "https://developer.chrome.com/docs/ai/get-started",
+      "https://developer.chrome.com/docs/ai/built-in-ai-dos-donts",
+      "https://developer.chrome.com/docs/ai/session-management",
+      "https://developer.chrome.com/docs/ai/render-llm-responses",
+      "https://developer.chrome.com/docs/privacy-security/permissions-policy"
     ],
     "demos": [
       {
