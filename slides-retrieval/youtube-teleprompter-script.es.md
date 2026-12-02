@@ -194,19 +194,23 @@ Grábate esta regla: taskType siempre va en cada llamada a embed(), jamás en Se
 
 ---
 
-## Diapositiva 13 · Patrón 1: Convertir documentos y pregunta en vectores. (18:00–19:30)
+## Diapositiva 13 · Patrón 1: Indexar documentos en local y buscar por significado. (18:00–19:30)
 
 **[Apertura]**
 
-Veamos línea por línea qué hace este primer patrón. En las líneas 1 a 5 le preguntamos a Chrome qué espacio vectorial soporta con params?.() —para no dejar el nombre fijo en el código— y luego consultamos availability(opts) sin descargar nada. Si el dispositivo devuelve unavailable, salimos hacia showFallback() con búsqueda por palabras sin romper la página.
+Veamos línea por línea dónde viven los documentos y qué hace Chrome. En la línea 1 tus notas salen de tu propia app con loadNotes() —Chrome no es una base de datos ni guarda texto por ti. En las líneas 2 a 6 leemos qué espacio vectorial soporta Chrome con params?.() y consultamos availability(opts) sin descargar nada; si devuelve unavailable, salimos a showFallback().
 
-**[Paso 1 · Vectorizar documentos y pregunta]**
+**[Paso 1 · Guardar { text, vec } en IndexedDB]**
 
-En las líneas 8 a 12, ya dentro del clic del usuario, abrimos el embedder pasando signal para poder cancelar y monitor para mostrar el progreso de descarga. Primero convertimos todo el arreglo docs en vectores usando retrieval-document, después convertimos la pregunta query usando retrieval-query, y entregamos ambos grupos a rank().
+Aquí está la pieza clave en las líneas 9 a 13: ya dentro del clic del usuario abrimos el embedder, convertimos tus documentos con taskType retrieval-document, emparejamos cada texto con su vector en el arreglo index ({ text, vec }) y lo guardamos en IndexedDB (o en RAM). Ese vector ya incluye su embeddingSpace, así que no tienes que re-vectorizar tus notas en cada búsqueda.
 
-**[Paso 2 · Liberar memoria en finally]**
+**[Paso 2 · Buscar pregunta contra index]**
 
-Por último, fíjate en el bloque try / finally de las líneas 6, 7, 13 y 14: termine bien o falle a mitad de camino, emb?.destroy() libera la memoria local al instante en vez de esperar al recolector de basura.
+En las líneas 14 a 16 ocurre la búsqueda real: cuando el usuario escribe su pregunta, vectorizamos solo query usando retrieval-query para obtener qVec, y rank(index, qVec) compara qVec contra cada vec guardado dentro de index.
+
+**[Paso 3 · Liberar RAM en finally]**
+
+Por último, en las líneas 7, 8 y 17 el bloque try / finally ejecuta embedder?.destroy() termine bien o falle a mitad de camino, liberando la memoria local al instante sin esperar al recolector de basura.
 
 ---
 

@@ -277,10 +277,10 @@ try {
     // Execute the JS code from all 4 code slides against deterministic Chrome Built-in AI mocks
     const byId = Object.fromEntries(meta.codeSlides.map(s => [s.id, s]));
 
-    // Code #1: embed-tasktype-code (params + availability + create + asymmetric embed + finally destroy)
+    // Code #1: embed-tasktype-code (loadNotes + params + availability + create + index/saveToIndexedDB + asymmetric query + finally destroy)
     {
       const calls = [];
-      let created = 0, destroyed = 0;
+      let created = 0, destroyed = 0, savedIndex = null;
       const mockSE = {
         params: async () => ({ supportedSpaces: [{ embeddingSpace: 'embeddinggemma-300m' }] }),
         availability: async opts => { calls.push(['availability', opts]); return 'available'; },
@@ -298,24 +298,29 @@ try {
         },
       };
       const ctrl = new AbortController();
-      const ranked = await new AsyncFunction('SemanticEmbedder', 'docs', 'query', 'signal', 'monitor', 'showFallback', 'rank', byId['embed-tasktype-code'].code)(
+      const ranked = await new AsyncFunction('SemanticEmbedder', 'loadNotes', 'saveToIndexedDB', 'query', 'signal', 'monitor', 'showFallback', 'rank', byId['embed-tasktype-code'].code)(
         mockSE,
-        ['doc A', 'doc B'],
+        () => ['doc A', 'doc B'],
+        async idx => { savedIndex = idx; },
         'cancel stream',
         ctrl.signal,
         () => {},
         () => { throw new Error('unexpected fallback'); },
-        (docVecs, qVec) => ({ count: docVecs.length, qSpace: qVec.embeddingSpace })
+        (index, qVec) => ({ count: index.length, texts: index.map(r => r.text), qSpace: qVec.embeddingSpace })
       );
-      assert.deepEqual(ranked, { count: 2, qSpace: 'embeddinggemma-300m' });
+      assert.deepEqual(ranked, { count: 2, texts: ['doc A', 'doc B'], qSpace: 'embeddinggemma-300m' });
+      assert.equal(savedIndex.length, 2);
+      assert.equal(savedIndex[0].text, 'doc A');
+      assert.equal(savedIndex[0].vec.embeddingSpace, 'embeddinggemma-300m');
       assert.deepEqual(calls.filter(c => c[0] === 'embed').map(c => c[1]), ['retrieval-document', 'retrieval-query']);
       assert.equal(created, 1);
       assert.equal(destroyed, 1);
 
-      let fellBack = false;
-      await new AsyncFunction('SemanticEmbedder', 'docs', 'query', 'signal', 'monitor', 'showFallback', 'rank', byId['embed-tasktype-code'].code)(
+      let fellBack = false, savedOnFallback = false;
+      await new AsyncFunction('SemanticEmbedder', 'loadNotes', 'saveToIndexedDB', 'query', 'signal', 'monitor', 'showFallback', 'rank', byId['embed-tasktype-code'].code)(
         { availability: async () => 'unavailable' },
-        [],
+        () => [],
+        async () => { savedOnFallback = true; },
         '',
         ctrl.signal,
         () => {},
@@ -323,6 +328,7 @@ try {
         () => {}
       );
       assert.equal(fellBack, true);
+      assert.equal(savedOnFallback, false);
     }
 
     // Code #2: cosine-guard-code (space check, length check, finite check, zero-norm guard, clamp [-1, 1])
