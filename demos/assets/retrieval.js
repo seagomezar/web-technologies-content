@@ -1,5 +1,5 @@
 (() => {
-  const { $, esc, id, app, status, result, run, createMachine, withSession, prompt, overlap, cosine, machines } = Lab;
+  const { $, esc, id, app, status, result, run, createMachine, withSession, prompt, words, overlap, cosine, machines } = Lab;
   const isEs = I18N.lang === 'es';
   const t = (en, es) => (isEs ? es : en);
   const isFileProtocol = location.protocol === 'file:';
@@ -23,13 +23,79 @@
   const getEmbedderOpts = () => ({ ...cachedEmbedderOpts });
 
   const notes = [
-    { id: 'A', title: 'Session initialization', text: 'Check availability() before creating a session, show download progress when weights are fetched, and provide an AbortController cancel button.' },
-    { id: 'B', title: 'Grounded generation', text: 'Display the retrieved passages passed to the prompt. If no passage clears the similarity threshold, abstain instead of generating an ungrounded answer.' },
-    { id: 'C', title: 'Shared WebMCP state', text: 'Bind UI buttons and document.modelContext.registerTool callbacks to the same validation and state update function.' },
-    { id: 'D', title: 'Latency breakdown', text: 'Record session creation time, time to first streaming chunk, and total generation time separately across repeated runs.' },
-    { id: 'E', title: 'Bilingual UI state', text: 'Keep the original source text visible next to its Translator output so the user can review before submitting.' },
-    { id: 'F', title: 'Classification abstention', text: 'Include an explicit review category in JSON Schema responseConstraint for ambiguous inputs.' }
+    {
+      id: 'A',
+      title: 'Session initialization',
+      titleEs: 'Inicialización de sesión y cancelación',
+      topicEn: 'AbortController',
+      topicEs: 'AbortController',
+      text: 'Check availability() before creating a session, show download progress when weights are fetched, and provide an AbortController cancel button.',
+      summaryEs: 'Verifica availability() antes de crear sesión, muestra progreso de descarga y ofrece botón de cancelar con AbortController.'
+    },
+    {
+      id: 'B',
+      title: 'Grounded generation',
+      titleEs: 'Generación fundamentada (RAG)',
+      topicEn: 'RAG · Threshold',
+      topicEs: 'RAG · Umbral',
+      text: 'Display the retrieved passages passed to the prompt. If no passage clears the similarity threshold, abstain instead of generating an ungrounded answer.',
+      summaryEs: 'Muestra los pasajes recuperados; si ninguno supera el umbral de similitud, se abstiene en vez de responder sin evidencia.'
+    },
+    {
+      id: 'C',
+      title: 'Shared WebMCP state',
+      titleEs: 'Estado compartido en WebMCP',
+      topicEn: 'WebMCP Tools',
+      topicEs: 'Herramientas WebMCP',
+      text: 'Bind UI buttons and document.modelContext.registerTool callbacks to the same validation and state update function.',
+      summaryEs: 'Conecta los botones de UI y callbacks de document.modelContext.registerTool a la misma función de validación y estado.'
+    },
+    {
+      id: 'D',
+      title: 'Latency breakdown',
+      titleEs: 'Desglose de latencia',
+      topicEn: 'Streaming Metrics',
+      topicEs: 'Métricas Streaming',
+      text: 'Record session creation time, time to first streaming chunk, and total generation time separately across repeated runs.',
+      summaryEs: 'Mide por separado el tiempo de creación de sesión, primer chunk en streaming y duración total entre ejecuciones.'
+    },
+    {
+      id: 'E',
+      title: 'Bilingual UI state',
+      titleEs: 'Estado de UI bilingüe',
+      topicEn: 'Translator API',
+      topicEs: 'Translator API',
+      text: 'Keep the original source text visible next to its Translator output so the user can review before submitting.',
+      summaryEs: 'Mantén visible el texto original junto a la salida de Translator para que el usuario revise antes de enviar.'
+    },
+    {
+      id: 'F',
+      title: 'Classification abstention',
+      titleEs: 'Abstención en clasificación',
+      topicEn: 'JSON Schema',
+      topicEs: 'JSON Schema',
+      text: 'Include an explicit review category in JSON Schema responseConstraint for ambiguous inputs.',
+      summaryEs: 'Incluye una categoría explícita de revisión (review) en responseConstraint de JSON Schema para entradas ambiguas.'
+    }
   ];
+
+  function sharedLexicalWords(a, b) {
+    const x = words(a);
+    const y = words(b);
+    return [...x].filter(w => y.has(w));
+  }
+
+  function docTitleLabel(n) {
+    return isEs && n.titleEs ? n.titleEs : n.title;
+  }
+
+  function docTopicLabel(n) {
+    return isEs && n.topicEs ? n.topicEs : n.topicEn;
+  }
+
+  function docBodyHtml(n) {
+    return `<p lang="en" data-original>${esc(n.text)}</p>${isEs && n.summaryEs ? `<p class="rt-doc-gloss">↳ ${esc(n.summaryEs)}</p>` : ''}`;
+  }
 
   const VERIFIED_DOCS = {
     embedderExplainer: { label: 'SemanticEmbedder Explainer', href: 'https://github.com/explainers-by-googlers/embedding-api' },
@@ -366,10 +432,16 @@
       <section class="panel rt-mc-query-panel">
         <div class="rt-panel-head">
           <h2>${t('Query & Retrieval Mode', 'Consulta y Modo de Recuperación')}</h2>
-          <span class="rt-mini-tag" id="mc-char-count">65 ${t('chars', 'car.')}</span>
+          <span class="rt-mini-tag" id="mc-char-count">68 ${t('chars', 'car.')}</span>
         </div>
-        <label for="query">${t('Search query', 'Consulta de búsqueda')}</label>
+        <label for="query">${t('Search query (runs against the 6 docs [A]–[F] on the right)', 'Consulta de búsqueda (busca sobre los 6 documentos [A]–[F] de la derecha)')}</label>
         <textarea id="query">How should an app handle cancellation while a model is generating?</textarea>
+        <div class="rt-presets" id="mc-presets" role="group" aria-label="${esc(t('Sample queries', 'Consultas de ejemplo'))}">
+          <span class="rt-presets-label">${t('Try:', 'Prueba:')}</span>
+          <button type="button" class="rt-preset-btn is-active" data-preset="How should an app handle cancellation while a model is generating?">${t('Cancel paraphrase (→ [A])', 'Paráfrasis de cancelación (→ [A])')}</button>
+          <button type="button" class="rt-preset-btn" data-preset="How do we stop an LLM from hallucinating when search matches are weak?">${t('Prevent hallucination (→ [B])', 'Evitar alucinaciones RAG (→ [B])')}</button>
+          <button type="button" class="rt-preset-btn" data-preset="Which speed timings should we measure during local AI streaming?">${t('Streaming timings (→ [D])', 'Métricas de latencia (→ [D])')}</button>
+        </div>
         <div class="actions rt-mc-actions">
           <button type="button" id="semantic" class="rt-mc-btn-semantic">${t('Rank with SemanticEmbedder', 'Ordenar con SemanticEmbedder')}</button>
           <button type="button" class="secondary rt-mc-btn-lexical" id="baseline">${t('Rank by word overlap', 'Ordenar por coincidencia léxica')}</button>
@@ -405,12 +477,14 @@
       </section>
       <section class="panel rt-mc-rank-panel">
         <div class="rt-panel-head">
-          <h2>${t('Ranked Passages (6 archive notes)', 'Pasajes Ordenados (6 notas del archivo)')}</h2>
+          <h2>${t('Indexed Knowledge Base (6 local docs [A]–[F])', 'Documentos indexados (6 notas locales [A]–[F])')}</h2>
           <span class="rt-mc-jump-pill" id="mc-jump-pill" hidden></span>
         </div>
-        <div id="ranking" aria-live="polite" class="rt-mc-ranking">
-          <p class="rt-empty-hint">${t('Select a ranking method to compare lexical overlap against local SemanticEmbedder vectors.', 'Selecciona un método para comparar coincidencia léxica frente a vectores locales de SemanticEmbedder.')}</p>
-        </div>
+        <p class="rt-corpus-intro">${t(
+          'These 6 in-memory Chrome Built-in AI engineering notes are the local corpus being searched. Notice they never leave your browser.',
+          'Estas 6 notas técnicas de Chrome Built-in AI en memoria son la base documental sobre la que buscas (texto indexado en inglés para probar coincidencia exacta vs. significado).'
+        )}</p>
+        <div id="ranking" aria-live="polite" class="rt-mc-ranking"></div>
       </section>`;
 
     bindCopyDelegation(app);
@@ -535,7 +609,25 @@
       $('#mc-angle-lbl').textContent = `[${topRow.id}]`;
     }
 
-    function renderCompassRanking(rows, modeLabel, semantic, elapsedMs) {
+    function renderInitialCompassCorpus() {
+      const cards = notes.map((n, idx) => `<article class="item rt-mc-card is-unranked rt-stagger" style="--rt-idx:${idx}">
+          <div class="row rt-mc-card-head">
+            <div class="rt-mc-card-title">
+              <span class="rt-id-badge">[${esc(n.id)}]</span>
+              <strong>${esc(docTitleLabel(n))}</strong>
+              <span class="rt-topic-chip">${esc(docTopicLabel(n))}</span>
+            </div>
+            <span class="rt-score-pill is-unranked">${t('Unranked', 'Sin puntuar')}</span>
+          </div>
+          ${docBodyHtml(n)}
+        </article>`).join('');
+      $('#ranking').innerHTML = `<div class="rt-rank-meta">
+        <span class="result-label">${esc(t('Local Corpus · 6 documents ready to search', 'Corpus local · 6 documentos listos para buscar'))}</span>
+        <span class="rt-elapsed-chip">${t('Pick a mode ←', 'Elige un modo ←')}</span>
+      </div>${cards}`;
+    }
+
+    function renderCompassRanking(rows, modeLabel, semantic, elapsedMs, queryText = '') {
       const jumpPill = $('#mc-jump-pill');
       if (jumpPill) {
         if (semantic && lastLexicalRows && rows[0]) {
@@ -564,17 +656,26 @@
       const cards = rows.map((n, idx) => {
         const barPct = Math.max(0, Math.min(100, n.score * 100));
         const isTop = idx === 0;
+        const matched = !semantic ? sharedLexicalWords(queryText, n.text) : [];
+        const matchStrip = !semantic
+          ? `<div class="rt-match-strip">${matched.length
+              ? `${esc(t(`Exact words matched (${matched.length}):`, `Palabras exactas en común (${matched.length}):`))} ${matched.map(w => `<code data-original>${esc(w)}</code>`).join(' ')}`
+              : esc(t('0 exact words in common with query', '0 palabras exactas en común con la consulta'))}</div>`
+          : '';
         return `<article class="item rt-mc-card ${semantic ? 'is-semantic' : 'is-lexical'} ${isTop ? 'is-top' : ''} rt-stagger" style="--rt-idx:${idx}">
           <div class="row rt-mc-card-head">
             <div class="rt-mc-card-title">
+              <span class="rt-rank-pos" data-original>#${idx + 1}</span>
               <span class="rt-id-badge">[${esc(n.id)}]</span>
-              <strong>${esc(n.title)}</strong>
+              <strong>${esc(docTitleLabel(n))}</strong>
+              <span class="rt-topic-chip">${esc(docTopicLabel(n))}</span>
               ${isTop ? `<span class="rt-top-badge">${semantic ? t('#1 TOP MATCH', '#1 MEJOR COINCIDENCIA') : t('#1 LEXICAL', '#1 LÉXICO')}</span>` : ''}
             </div>
             <span class="rt-score-pill" data-original>${n.score.toFixed(3)}</span>
           </div>
           <div class="bar rt-bar"><span style="width:${barPct.toFixed(1)}%"></span></div>
-          <p>${esc(n.text)}</p>
+          ${docBodyHtml(n)}
+          ${matchStrip}
         </article>`;
       }).join('');
 
@@ -592,9 +693,27 @@
     compassMachine.subscribe(syncCompassChrome);
     machines.get('ai-session-pool')?.subscribe(syncCompassChrome);
     syncCompassChrome();
+    renderInitialCompassCorpus();
+
+    const syncPresetButtons = () => {
+      const current = $('#query').value.trim();
+      for (const btn of app.querySelectorAll('#mc-presets .rt-preset-btn')) {
+        btn.classList.toggle('is-active', btn.dataset.preset === current);
+      }
+    };
 
     $('#query').addEventListener('input', () => {
       $('#mc-char-count').textContent = `${$('#query').value.length} ${t('chars', 'car.')}`;
+      syncPresetButtons();
+      compassMachine.send('EDIT_QUERY');
+    });
+
+    $('#mc-presets')?.addEventListener('click', ev => {
+      const btn = ev.target.closest('.rt-preset-btn[data-preset]');
+      if (!btn) return;
+      $('#query').value = btn.dataset.preset;
+      $('#mc-char-count').textContent = `${$('#query').value.length} ${t('chars', 'car.')}`;
+      syncPresetButtons();
       compassMachine.send('EDIT_QUERY');
     });
 
@@ -629,7 +748,7 @@
         if (semantic) lastSemanticRows = res.rows;
         else lastLexicalRows = res.rows;
 
-        renderCompassRanking(res.rows, modeLabel, semantic, res.elapsedMs);
+        renderCompassRanking(res.rows, modeLabel, semantic, res.elapsedMs, $('#query').value);
         if (semantic) {
           setPipeStates('✓', '✓', '✓ 0 NaN', t('✓ 0 leaks', '✓ 0 fugas'));
           triggerOneShot($('#mc-pool-pill'), 'rt-glow-emerald');
@@ -674,6 +793,12 @@
       'Provide an AbortController button to stop generation.',
       'Keep the original text next to its translation.',
       'Measure time to first chunk separately from total duration.'
+    ];
+    const seedGlossEs = [
+      'Permite al usuario cancelar una respuesta en streaming activa.',
+      'Ofrece un botón con AbortController para detener la generación.',
+      'Mantén visible el texto original junto a su traducción.',
+      'Mide el tiempo al primer chunk separado de la duración total.'
     ];
     let pairs = [];
     let label = 'Not computed';
@@ -765,6 +890,13 @@
             <span><i class="rt-leg-low"></i> ${t('< threshold (Distinct)', '< umbral (Distinto)')}</span>
             <span><i class="rt-leg-stale"></i> ${t('Stale / Pending', 'Pendiente / Stale')}</span>
           </div>
+        </div>
+        <div class="rt-dc-corpus-head">
+          <strong>${t('Indexed Notes in Memory (compared pair-by-pair)', 'Notas indexadas en memoria (comparadas por pares)')}</strong>
+          <p>${t(
+            'Notes #1 and #2 describe the same cancellation action with different words, while #3 and #4 cover distinct topics.',
+            'Las notas #1 y #2 describen lo mismo (cancelar un stream) con palabras distintas; #3 y #4 son temas aparte.'
+          )}</p>
         </div>
         <div id="nodes" class="constellation rt-dc-nodes"></div>
         <div id="pairs" aria-live="polite" class="rt-dc-pairs"></div>
@@ -959,7 +1091,7 @@
               : t('NOTE', 'NOTA');
         return `<div class="dot rt-dc-dot ${isNew ? 'is-new' : isMatch ? 'is-match' : ''}">
           <div class="rt-dc-dot-head"><strong>#${i + 1}</strong><span class="rt-dc-dot-tag" data-original>${esc(tag)}</span></div>
-          <p>${esc(n)}</p>
+          <p lang="en" data-original>${esc(n)}</p>${isEs && seedGlossEs[i] ? `<p class="rt-dc-gloss">↳ ${esc(seedGlossEs[i])}</p>` : ''}
         </div>`;
       }).join('');
 
@@ -1157,8 +1289,14 @@
           <div class="rt-ew-step-title"><span class="rt-step-num">1</span><h2>${t('1. Retrieve & Filter Passages', '1. Recuperar y Filtrar Evidencia')}</h2></div>
           <span class="rt-ew-corpus-chip" data-original>6 NOTES [A]–[F]</span>
         </div>
-        <label for="query">${t('Question', 'Pregunta')}</label>
+        <label for="query">${t('Question (searched against the 6 local docs [A]–[F] below)', 'Pregunta (se busca sobre los 6 documentos locales [A]–[F] de abajo)')}</label>
         <textarea id="query">What should happen when no retrieved passage meets the similarity threshold?</textarea>
+        <div class="rt-presets rt-presets-forensic" id="ew-presets" role="group" aria-label="${esc(t('Sample questions', 'Preguntas de ejemplo'))}">
+          <span class="rt-presets-label">${t('Try:', 'Prueba:')}</span>
+          <button type="button" class="rt-preset-btn is-active" data-preset="What should happen when no retrieved passage meets the similarity threshold?">${t('Abstention rule (→ [B])', 'Regla de abstención (→ [B])')}</button>
+          <button type="button" class="rt-preset-btn" data-preset="How should an app allow canceling a local model session?">${t('Cancel session (→ [A])', 'Cancelar sesión (→ [A])')}</button>
+          <button type="button" class="rt-preset-btn" data-preset="How do I cook homemade pasta carbonara?">${t('Out-of-domain (0 docs)', 'Fuera de dominio (0 docs)')}</button>
+        </div>
         <div class="rt-ew-slider-card">
           <div class="rt-ew-slider-head">
             <label for="threshold">${t('Minimum similarity threshold:', 'Umbral mínimo de similitud:')} <span id="floor">0.10</span></label>
@@ -1509,9 +1647,21 @@
       const citedSet = new Set(snap.context.citedIds.filter(c => snap.context.eligibleIds.includes(c)));
 
       if (!retrieved) {
-        $('#evidence').innerHTML = `<p class="rt-empty-hint">${esc(t('Run retrieval first to evaluate passages against the similarity floor.', 'Ejecuta la recuperación primero para evaluar pasajes contra el umbral.'))}</p>`;
+        const previewCards = notes.map(n => `<article class="item rt-ew-card is-preview">
+            <div class="row rt-ew-card-head">
+              <div><span class="rt-ew-id">[${esc(n.id)}]</span> <strong>${esc(docTitleLabel(n))}</strong></div>
+              <span class="rt-ew-chip is-preview">${esc(docTopicLabel(n))}</span>
+            </div>
+            ${docBodyHtml(n)}
+          </article>`).join('');
+        $('#evidence').innerHTML = `<div class="rt-ew-corpus-banner">
+            <strong>${esc(t('Local Knowledge Base (6 notes [A]–[F]) · Ready to filter', 'Base documental local (6 notas [A]–[F]) · Lista para filtrar'))}</strong>
+            <p>${esc(t('Run retrieval above to score these 6 in-memory notes. Only passages clearing the threshold will be sent to LanguageModel.', 'Ejecuta la recuperación arriba para puntuar estas 6 notas en memoria. Solo los pasajes que superen el umbral pasarán a LanguageModel.'))}</p>
+          </div>${previewCards}`;
       } else {
-        const filteredOut = retrieved.length - selected.length;
+        const selectedIds = new Set(selected.map(n => n.id));
+        const filteredRows = retrieved.filter(n => !selectedIds.has(n.id));
+        const filteredOut = filteredRows.length;
         const bestScore = retrieved[0]?.score ?? 0;
         const cards = selected.length
           ? selected.map(n => {
@@ -1519,14 +1669,14 @@
               const isCited = citedSet.has(n.id);
               return `<article class="item rt-ew-card ${isCited ? 'is-cited' : ''}">
                 <div class="row rt-ew-card-head">
-                  <div><span class="rt-ew-id">[${esc(n.id)}]</span> <strong>${esc(n.title)}</strong></div>
+                  <div><span class="rt-ew-id">[${esc(n.id)}]</span> <strong>${esc(docTitleLabel(n))}</strong></div>
                   <div class="rt-ew-card-right">
                     <span class="rt-ew-chip ${isCited ? 'is-cited' : ''}">${isCited ? t('✓ CITED', '✓ CITADO') : t('ELIGIBLE', 'ELEGIBLE')}</span>
                     <span class="rt-ew-score" data-original>${n.score.toFixed(3)}</span>
                   </div>
                 </div>
                 <div class="bar rt-bar"><span style="width:${barPct.toFixed(1)}%"></span></div>
-                <p>${esc(n.text)}</p>
+                ${docBodyHtml(n)}
               </article>`;
             }).join('')
           : `<div class="rt-ew-empty-gate">
@@ -1535,7 +1685,16 @@
             </div>`;
 
         const divider = `<div class="rt-ew-divider ${selected.length ? '' : 'is-blocked'}"><span>─── ${esc(t(`FLOOR ${floor.toFixed(2)} · ${filteredOut} passage(s) filtered out`, `UMBRAL ${floor.toFixed(2)} · ${filteredOut} pasaje(s) descartados`))} ───</span></div>`;
-        $('#evidence').innerHTML = `<span class="result-label" data-original>${esc(mode)}</span>${cards}${divider}`;
+        const filteredHtml = filteredRows.length
+          ? `<details class="rt-ew-filtered-drawer"${selected.length === 0 ? ' open' : ''}>
+              <summary>${esc(t(`Inspect ${filteredRows.length} filtered-out doc(s) from [A]–[F]`, `Ver los ${filteredRows.length} documento(s) descartados de [A]–[F]`))}</summary>
+              <div class="rt-ew-filtered-list">${filteredRows.map(n => `<div class="rt-ew-filtered-row">
+                <div class="rt-ew-filtered-head"><span><strong data-original>[${esc(n.id)}]</strong> ${esc(docTitleLabel(n))}</span><code data-original>${n.score.toFixed(3)}</code></div>
+                <p lang="en" data-original>${esc(n.text)}</p>${isEs && n.summaryEs ? `<p class="rt-doc-gloss">↳ ${esc(n.summaryEs)}</p>` : ''}
+              </div>`).join('')}</div>
+            </details>`
+          : '';
+        $('#evidence').innerHTML = `<span class="result-label" data-original>${esc(mode)}</span>${cards}${divider}${filteredHtml}`;
       }
 
       $('#draft').disabled = !evidenceMachine.can('DRAFT');
@@ -1627,10 +1786,30 @@
       render();
     });
 
+    const syncEwPresets = () => {
+      const current = $('#query').value.trim();
+      for (const btn of app.querySelectorAll('#ew-presets .rt-preset-btn')) {
+        btn.classList.toggle('is-active', btn.dataset.preset === current);
+      }
+    };
+
     $('#query').addEventListener('input', () => {
       activeController?.abort(new DOMException('Query edited.', 'AbortError'));
       retrieved = null;
       mode = '';
+      syncEwPresets();
+      evidenceMachine.send('EDIT_QUERY');
+      render();
+    });
+
+    $('#ew-presets')?.addEventListener('click', ev => {
+      const btn = ev.target.closest('.rt-preset-btn[data-preset]');
+      if (!btn) return;
+      activeController?.abort(new DOMException('Query preset selected.', 'AbortError'));
+      $('#query').value = btn.dataset.preset;
+      retrieved = null;
+      mode = '';
+      syncEwPresets();
       evidenceMachine.send('EDIT_QUERY');
       render();
     });

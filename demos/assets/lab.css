@@ -982,14 +982,14 @@ button.secondary.rt-mc-btn-lexical:hover:not(:disabled){background:#c9532b;color
 .rt-mc-card:last-child{margin-bottom:0}
 .rt-mc-card.is-semantic.is-top{border-color:#0f5c52;background:#f3faf7;box-shadow:0 4px 14px rgba(15,92,82,.10)}
 .rt-mc-card.is-lexical.is-top{border-color:#c9532b;background:#fff7f3}
-.rt-mc-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.rt-mc-card-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.rt-mc-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap;margin-bottom:6px}
+.rt-mc-card-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 auto}
 .rt-id-badge{font:700 12px/1 'Roboto Mono',monospace;padding:3px 7px;border-radius:6px;background:#f2ebe0;color:#1c2421}
 .rt-mc-card.is-semantic.is-top .rt-id-badge{background:#0f5c52;color:#fffdf9}
 .rt-mc-card.is-lexical.is-top .rt-id-badge{background:#c9532b;color:#fffdf9}
 .rt-top-badge{font:700 10.5px/1 'Roboto Mono',monospace;padding:3px 8px;border-radius:999px;background:#0f5c52;color:#fffdf9}
 .rt-mc-card.is-lexical .rt-top-badge{background:#c9532b}
-.rt-score-pill{font:700 13px/1 'Roboto Mono',monospace;padding:4px 9px;border-radius:7px;background:#f6f1e7;border:1px solid #ddd3c2;color:#1c2421}
+.rt-score-pill{flex:0 0 auto;font:700 13px/1 'Roboto Mono',monospace;padding:4px 9px;border-radius:7px;background:#f6f1e7;border:1px solid #ddd3c2;color:#1c2421;white-space:nowrap}
 .rt-mc-card.is-semantic .rt-score-pill{color:#0f5c52;border-color:#a7d5c9;background:#e7f3ef}
 .rt-mc-card.is-lexical .rt-score-pill{color:#9a3412;border-color:#f3c4b3;background:#fff1eb}
 .rt-bar{height:7px;border-radius:999px;background:#ebe4d7;overflow:hidden;margin:6px 0 8px}
@@ -1198,11 +1198,12 @@ button.secondary.rt-ew-btn-lex:hover:not(:disabled){border-color:#1d4ed8;backgro
 .rt-ew-evidence{margin-top:12px}
 .rt-ew-card{padding:10px 12px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff;margin-bottom:8px}
 .rt-ew-card.is-cited{border-color:#047857;background:#f0fdf4}
-.rt-ew-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rt-ew-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:nowrap}
+.rt-ew-card-head > div:first-child{min-width:0;flex:1 1 auto}
 .rt-ew-id{font:700 12px/1 'Roboto Mono',monospace;padding:2px 6px;border-radius:5px;background:#eff6ff;color:#1d4ed8}
 .rt-ew-card.is-cited .rt-ew-id{background:#047857;color:#fff}
-.rt-ew-card-right{display:flex;align-items:center;gap:7px}
-.rt-ew-chip{font:700 10.5px/1 'Roboto Mono',monospace;padding:3px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.rt-ew-card-right{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.rt-ew-chip{flex:0 0 auto;font:700 10.5px/1 'Roboto Mono',monospace;padding:3px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;white-space:nowrap}
 .rt-ew-chip.is-cited{background:#047857;color:#fff;border-color:#047857}
 .rt-ew-score{font:700 12.5px/1 'Roboto Mono',monospace;color:#0f172a}
 .rt-ew-card .rt-bar span{background:#1d4ed8}
@@ -1258,6 +1259,44 @@ button.rt-ew-btn-draft:disabled{background:#fff1f2;border:1.5px dashed #be123c;c
 .rt-ew-session-box span{font:700 11px/1.1 'Roboto Mono',monospace;color:#475569}
 .rt-ew-session-box strong{font:700 16px/1.2 'Roboto Mono',monospace;color:#0f172a}
 .rt-ew-session-box small{font-size:11.5px;color:#047857}
+
+/* Shared Corpus Intro, Gloss, Lexical Match Strip & Sample Query Presets */
+.rt-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.rt-presets-label{font:700 11.5px/1 'Roboto Mono',monospace;color:#5c6862;margin-right:2px}
+button.rt-preset-btn{padding:5px 10px;border-radius:999px;border:1.25px solid #d5c9b5;background:#faf6ee;color:#1c2421;font:600 12px/1.25 'Google Sans',Arial,sans-serif;cursor:pointer;min-block-size:28px;transition:border-color var(--rt-dur-fast) var(--rt-ease-out),background var(--rt-dur-fast) var(--rt-ease-out),color var(--rt-dur-fast) var(--rt-ease-out)}
+button.rt-preset-btn:hover:not(:disabled){border-color:#0f5c52;background:#e7f3ef;color:#0f5c52}
+button.rt-preset-btn.is-active{border-color:#0f5c52;background:#0f5c52;color:#fffdf9}
+.rt-presets-forensic .rt-presets-label{color:#475569}
+.rt-presets-forensic button.rt-preset-btn{border-color:#cbd5e1;background:#f8fafc;color:#0f172a}
+.rt-presets-forensic button.rt-preset-btn:hover:not(:disabled){border-color:#1d4ed8;background:#eff6ff;color:#1d4ed8}
+.rt-presets-forensic button.rt-preset-btn.is-active{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+
+.rt-corpus-intro{margin:0 0 12px;padding:9px 12px;border-radius:9px;background:#f8f3e9;border:1px solid #e4dccb;font-size:13px;line-height:1.45;color:#2b3631}
+.rt-mc-card.is-unranked{border-style:dashed;border-color:#d5c9b5;background:#fcfaf4}
+.rt-rank-pos{font:800 12px/1 'Roboto Mono',monospace;color:#5c6862}
+.rt-topic-chip{font:700 10.5px/1 'Roboto Mono',monospace;padding:3px 7px;border-radius:6px;background:#f4eee2;border:1px solid #ddd3c2;color:#4a5751}
+.rt-score-pill.is-unranked{font-size:11.5px;color:#5c6862;background:#f4eee2;border-style:dashed}
+.rt-doc-gloss{margin:5px 0 0!important;font-size:12.5px!important;line-height:1.4!important;color:#4a5751!important;font-style:italic}
+.rt-match-strip{margin-top:7px;padding:5px 9px;border-radius:7px;background:#fff7f3;border:1px solid #f3c4b3;font-size:11.5px;line-height:1.4;color:#9a3412;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.rt-match-strip code{font:700 11px/1.1 'Roboto Mono',monospace;padding:2px 6px;border-radius:4px;background:#ffedd5;color:#7c2d12}
+
+.rt-dc-corpus-head{margin-bottom:10px;padding:10px 12px;border-radius:6px;background:#09111f;border:1px solid #1e3252}
+.rt-dc-corpus-head strong{display:block;font-size:13px;color:#f1f5f9;margin-bottom:3px}
+.rt-dc-corpus-head p{margin:0;font-size:12.5px;line-height:1.4;color:#94a3b8}
+.rt-dc-dot p.rt-dc-gloss{margin-top:4px;font-size:11.5px;line-height:1.35;color:#7dd3fc;opacity:.88;font-style:italic}
+
+.rt-ew-corpus-banner{padding:10px 12px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;margin-bottom:10px;font-size:12.5px;line-height:1.45}
+.rt-ew-corpus-banner p{margin:4px 0 0;color:#1e40af}
+.rt-ew-card.is-preview{border-style:dashed;border-color:#cbd5e1;background:#f8fafc}
+.rt-ew-chip.is-preview{background:#f1f5f9;color:#475569;border-color:#cbd5e1}
+.rt-ew-card .rt-doc-gloss{color:#475569!important}
+details.rt-ew-filtered-drawer{margin-top:8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;padding:0;overflow:hidden}
+details.rt-ew-filtered-drawer > summary{padding:9px 12px;cursor:pointer;font:700 12px/1.3 'Roboto Mono',monospace;color:#334155;background:#f1f5f9}
+.rt-ew-filtered-list{padding:8px 12px 10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid #e2e8f0}
+.rt-ew-filtered-row{padding:8px 10px;border-radius:6px;background:#fff;border:1px solid #e2e8f0}
+.rt-ew-filtered-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-size:12.5px;color:#0f172a}
+.rt-ew-filtered-head code{font:700 11.5px/1 'Roboto Mono',monospace;padding:2px 6px;border-radius:4px;background:#f1f5f9;color:#64748b}
+.rt-ew-filtered-row p{margin:0;font-size:12px;line-height:1.4;color:#475569}
 
 /* Retrieval Microinteraction Keyframes */
 .rt-stagger{animation:rt-stagger-in 240ms var(--rt-ease-out) both;animation-delay:calc(var(--rt-idx,0) * 35ms)}
