@@ -1,9 +1,9 @@
 {
-  "checkedAt": "2026-12-02T16:06:03.916Z",
+  "checkedAt": "2026-12-02T21:14:42.446Z",
   "deck": "slides-retrieval",
   "checks": [
     {
-      "name": "ES: all 29 retrieval slides (9 SVG arrow boards + 5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "name": "ES: all 29 retrieval slides (10 SVG arrow boards + 4 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
       "status": "pass"
     },
     {
@@ -23,7 +23,7 @@
       "status": "pass"
     },
     {
-      "name": "EN: all 29 retrieval slides (9 SVG arrow boards + 5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "name": "EN: all 29 retrieval slides (10 SVG arrow boards + 4 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
       "status": "pass"
     },
     {
@@ -47,7 +47,7 @@
       "status": "pass"
     },
     {
-      "name": "Offline file:// mode loads local fonts, 9 SVG arrow boards, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 58 PNGs",
+      "name": "Offline file:// mode loads local fonts, 10 SVG arrow boards, 3 GIFs, 4 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 58 PNGs",
       "status": "pass"
     },
     {

@@ -262,19 +262,19 @@ Y lo mejor: vectorizamos las 4 notas una sola vez en lote; mover el slider de um
 
 ---
 
-## Diapositiva 17 · Misma dimensión ≠ mismo espacio vectorial. (24:30–25:30)
+## Diapositiva 17 · Si Chrome actualiza el modelo, tu índice guardado se rompe. (24:30–25:30)
 
 **[Apertura]**
 
-Aquí va la trampa más silenciosa cuando guardas embeddings en IndexedDB. Volviendo a nuestro mapa del tesoro: imagina que alguien gira la hoja del mapa 90 grados pero sigue usando coordenadas de 768 números.
+Aquí va el error más silencioso cuando guardas embeddings en IndexedDB como vimos en el Patrón 1. Mira la columna 1: ayer vectorizaste el documento [A] con el modelo v1 y lo guardaste en IndexedDB junto a su etiqueta embeddingSpace "gemma-v1". En ese mapa, el documento [A] y tu pregunta apuntan en la misma dirección y marcan 0.91.
 
-**[Paso 1 · Ejes rotados sin excepción]**
+**[Paso 1 · Chrome actualiza a v2 → coseno cae a 0.00]**
 
-Si tu código solo revisa x.length === y.length, JavaScript no lanza ningún error, pero la flecha que antes apuntaba al tesoro ahora choca contra un muro de ladrillos.
+Ahora mira la columna 2: hoy Chrome actualiza el modelo a v2. El vector sigue teniendo exactamente 768 números —así que x.length === y.length pasa sin lanzar ningún error en JavaScript—, pero el modelo nuevo rotó los ejes 90 grados: tu pregunta ahora sale como [-4, 3]. Al multiplicar el [3, 4] guardado de ayer por el [-4, 3] de hoy da (−12 + 12) ÷ 25 = 0.00: la misma idea devuelve cero en silencio.
 
-**[Paso 2 · Re-indexar al cambiar espacio]**
+**[Paso 2 · Guardar embeddingSpace y re-indexar]**
 
-La regla de producción es tajante: guarda siempre el string embeddingSpace junto a tus vectores y, si ese espacio cambia —o editan el corpus—, invalida la caché y re-indexa.
+La solución está en la columna 3: guarda siempre el string embeddingSpace junto a tus vectores en IndexedDB y, antes de buscar, compara savedSpace !== currentSpace. Si cambió la versión del modelo —o el usuario editó alguna nota—, vuelves a indexar tus documentos en v2 y el coseno vuelve a 0.91.
 
 ---
 

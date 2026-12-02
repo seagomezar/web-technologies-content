@@ -377,30 +377,14 @@ window.TALK_EN = {
     },
     {
       id: 'reindex-dimension-trap',
-      eyebrow: 'Act 4 · Vector space versioning',
-      title: 'Same dimension ≠<br>compatible vector space.',
-      subtitle: 'Two 768-axis maps can be rotated and output pure noise.',
-      meme: {
-        alt: 'Two 3D coordinate cubes on a desk: in the cyan cube on the left a golden arrow hits a green bullseye; in the rotated purple cube on the right the same arrow slams into a brick wall while a surprised developer holds a glowing new model crystal',
-        leftLabel: 'embeddingSpace v1 (768d)',
-        rightLabel: 'embeddingSpace v2 (768d)',
-        bottom: 'x.length === y.length passes with zero errors — yet your cosine now hits a brick wall.',
-      },
-      points: [
-        {
-          title: 'The quietest bug in RAG',
-          body: 'When Chrome ships a new model checkpoint, vector length can stay 768 while map north rotates.',
-        },
-        {
-          title: 'Persist space & re-index',
-          body: 'Store embeddingSpace beside every IndexedDB/OPFS vector and re-index the corpus on space changes or edits.',
-        },
-      ],
-      builds: ['Rotated axes without throwing', 'Re-index on space change'],
+      eyebrow: 'Act 4 · IndexedDB cache & model updates',
+      title: 'If Chrome updates the model, your saved index breaks.',
+      subtitle: 'Same length (768) with zero JS error, yet axes rotate and cosine drops to 0.00:',
+      builds: ['Chrome updates to v2 → cosine drops to 0.00', 'Save embeddingSpace & re-index'],
       notes: [
-        'Here is the quietest IndexedDB bug in RAG. Back to our treasure map: imagine someone rotates the map 90 degrees while keeping 768 coordinates.',
-        'Checking only x.length === y.length throws zero errors — yet an arrow that used to hit the target now slams into a brick wall.',
-        'Store the embeddingSpace string beside every persisted vector, and whenever that space changes or the corpus is edited, invalidate and re-index.',
+        'Here is the quietest bug when persisting embeddings in IndexedDB as we did in Pattern 1. Look at Column 1: yesterday you embedded doc [A] with model v1 and saved it alongside embeddingSpace "gemma-v1". On that map, query and doc point together at 0.91.',
+        'Now look at Column 2: today Chrome updates the model to v2. The vector still has 768 floats — so x.length === y.length passes with zero JS errors — yet v2 rotated the axes 90 degrees so today’s query becomes [-4, 3]. Multiplying yesterday’s [3, 4] by today’s [-4, 3] gives (−12 + 12) ÷ 25 = 0.00: the exact same meaning scores zero silently.',
+        'Column 3 shows the two-step fix: always save embeddingSpace next to your IndexedDB vectors and check savedSpace !== currentSpace before searching. Whenever the model space changes — or notes are edited — re-index on v2 and cosine returns to 0.91.',
       ],
     },
     {

@@ -400,37 +400,18 @@ TALK.slides.push(
 
   {
     id: 'reindex-dimension-trap',
-    kind: 'meme',
-    eyebrow: 'Acto 4 · Versionado de espacio vectorial',
-    title: 'Misma dimensión ≠<br>mismo espacio vectorial.',
-    subtitle: 'Dos mapas de 768 ejes pueden estar rotados y dar puro ruido.',
+    kind: 'svg-board',
+    boardId: 'reindex-space-trap',
+    boardLayout: 'wide',
+    eyebrow: 'Acto 4 · Caché en IndexedDB y actualizaciones',
+    title: 'Si Chrome actualiza el modelo, tu índice guardado se rompe.',
+    subtitle: 'Mismo tamaño (768) sin error en JS, pero los ejes rotan y el coseno cae a 0.00:',
     minutes: 1.0,
-    meme: {
-      src: 'assets/retrieval/meme-reindex-trap.jpg',
-      alt: 'Dos cubos de coordenadas 3D sobre un escritorio: en el izquierdo con ejes cian una flecha dorada da en el blanco verde; en el derecho con ejes morados rotados la misma flecha choca contra un muro de ladrillos mientras el desarrollador sostiene un cristal nuevo sorprendido',
-      leftLabel: 'embeddingSpace v1 (768d)',
-      rightLabel: 'embeddingSpace v2 (768d)',
-      bottom: 'x.length === y.length pasa sin error… pero tu coseno ya apunta a una pared.',
-    },
-    points: [
-      {
-        title: 'El error más silencioso en RAG',
-        body: 'Si Chrome actualiza el modelo, la longitud puede seguir siendo 768 pero el norte del mapa cambió de dirección.',
-        color: 'red',
-        step: 1,
-      },
-      {
-        title: 'Guarda espacio y re-indexa',
-        body: 'Persiste embeddingSpace junto a cada vector en IndexedDB/OPFS y re-indexa todo el corpus al detectar cambio o edición.',
-        color: 'blue',
-        step: 2,
-      },
-    ],
-    builds: ['Ejes rotados sin excepción', 'Re-indexar al cambiar espacio'],
+    builds: ['Chrome actualiza a v2 → coseno cae a 0.00', 'Guardar embeddingSpace y re-indexar'],
     notes: [
-      'Aquí va la trampa más silenciosa cuando guardas embeddings en IndexedDB. Volviendo a nuestro mapa del tesoro: imagina que alguien gira la hoja del mapa 90 grados pero sigue usando coordenadas de 768 números.',
-      'Si tu código solo revisa x.length === y.length, JavaScript no lanza ningún error, pero la flecha que antes apuntaba al tesoro ahora choca contra un muro de ladrillos.',
-      'La regla de producción es tajante: guarda siempre el string embeddingSpace junto a tus vectores y, si ese espacio cambia —o editan el corpus—, invalida la caché y re-indexa.',
+      'Aquí va el error más silencioso cuando guardas embeddings en IndexedDB como vimos en el Patrón 1. Mira la columna 1: ayer vectorizaste el documento [A] con el modelo v1 y lo guardaste en IndexedDB junto a su etiqueta embeddingSpace "gemma-v1". En ese mapa, el documento [A] y tu pregunta apuntan en la misma dirección y marcan 0.91.',
+      'Ahora mira la columna 2: hoy Chrome actualiza el modelo a v2. El vector sigue teniendo exactamente 768 números —así que x.length === y.length pasa sin lanzar ningún error en JavaScript—, pero el modelo nuevo rotó los ejes 90 grados: tu pregunta ahora sale como [-4, 3]. Al multiplicar el [3, 4] guardado de ayer por el [-4, 3] de hoy da (−12 + 12) ÷ 25 = 0.00: la misma idea devuelve cero en silencio.',
+      'La solución está en la columna 3: guarda siempre el string embeddingSpace junto a tus vectores en IndexedDB y, antes de buscar, compara savedSpace !== currentSpace. Si cambió la versión del modelo —o el usuario editó alguna nota—, vuelves a indexar tus documentos en v2 y el coseno vuelve a 0.91.',
     ],
   },
 

@@ -99,10 +99,10 @@ try {
     assert.equal(meta.planned, 40);
     assert.deepEqual(meta.badNotes, [], `${lang}: notes.length !== builds.length + 1`);
     assert.equal(meta.codeSlides.length, 4, `${lang}: expected exactly 4 code slides`);
-    assert.equal(meta.svgSlides.length, 9, `${lang}: expected exactly 9 visual SVG arrow & math boards`);
+    assert.equal(meta.svgSlides.length, 10, `${lang}: expected exactly 10 visual SVG arrow & math boards`);
     assert.equal(meta.demoSlides.length, 3, `${lang}: expected exactly 3 live demo slides`);
     assert.equal(new Set(meta.gifsUsed).size, 3, `${lang}: expected all 3 looping GIFs`);
-    assert.equal(new Set(meta.memesUsed).size, 5, `${lang}: expected all 5 zero-text illustrations`);
+    assert.equal(new Set(meta.memesUsed).size, 4, `${lang}: expected all 4 zero-text illustrations`);
     assert(meta.transitions.clock && meta.transitions.animation && meta.transitions.transition);
 
     for (const cs of meta.codeSlides) {
@@ -240,7 +240,7 @@ try {
       }
     }
     assert.deepEqual(layoutIssues, [], `${lang} layout/contract issues: ${JSON.stringify(layoutIssues, null, 2)}`);
-    record(`${lang.toUpperCase()}: all 29 retrieval slides (9 SVG arrow boards + 5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths`);
+    record(`${lang.toUpperCase()}: all 29 retrieval slides (10 SVG arrow boards + 4 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths`);
 
     // 2. Test Slide 6 (chrome-flags-setup) interactive 1-click copyable chrome:// flag pill (must NOT advance the slide!)
     const flagsIdx = await page.evaluate(() => TALK.slides.findIndex(s => s.id === 'chrome-flags-setup'));
@@ -533,7 +533,7 @@ try {
   assert.equal(await off.evaluate(() => deck.getState().step), 2);
   assert.deepEqual(externalRequests, [], `Unexpected external requests offline: ${externalRequests.join(', ')}`);
   await offline.close();
-  record('Offline file:// mode loads local fonts, 9 SVG arrow boards, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 58 PNGs');
+  record('Offline file:// mode loads local fonts, 10 SVG arrow boards, 3 GIFs, 4 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 58 PNGs');
 
   assert.deepEqual(errors, [], `Uncaught errors: ${errors.join('; ')}`);
   record('Zero console or page errors across all HTTP and offline flows');

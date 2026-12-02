@@ -598,6 +598,96 @@ window.RETRIEVAL_DIAGRAMS = (() => {
       </svg>`;
     }
 
+    if (boardId === 'reindex-space-trap') {
+      return `<svg class="svg-board-graphic" viewBox="0 0 1370 356" role="img" aria-label="${esc(t('Diagrama en 3 pasos mostrando cómo una actualización del modelo en Chrome rota los ejes vectoriales aunque siga midiendo 768 floats, haciendo caer el coseno a 0.00 sin lanzar error, y cómo resolverlo guardando embeddingSpace y re-indexando', '3-step diagram showing how a Chrome model update rotates vector axes even at 768 floats, dropping cosine to 0.00 silently, and how to fix it by saving embeddingSpace and re-indexing'))}">
+        ${DEFS}
+        <!-- COL 1: Yesterday in IndexedDB (v1) -->
+        <g>
+          <rect x="8" y="10" width="398" height="336" rx="20" fill="#c3ecf6" stroke="#1e1e1e" stroke-width="2.5"/>
+          <rect x="24" y="26" width="318" height="30" rx="15" fill="#fff" stroke="#1e1e1e" stroke-width="2"/>
+          <text x="183" y="46" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="13" font-weight="700" fill="#174ea6">${t('1. AYER · GUARDADO EN INDEXEDDB', '1. YESTERDAY · SAVED IN INDEXEDDB')}</text>
+
+          <rect x="24" y="68" width="366" height="114" rx="14" fill="#fff" stroke="#1e1e1e" stroke-width="2"/>
+          <text x="38" y="92" font-family="Google Sans,Arial,sans-serif" font-size="15.5" font-weight="700" fill="#1e1e1e">${t('Doc [A]: “Cancelar con AbortController”', 'Doc [A]: "Cancel with AbortController"')}</text>
+          <text x="38" y="117" font-family="Roboto Mono,monospace" font-size="15" font-weight="700" fill="#174ea6">vec = [3, 4]  <tspan fill="#555" font-size="13">(768 floats)</tspan></text>
+          <rect x="38" y="128" width="234" height="24" rx="8" fill="#ffe7a5" stroke="#1e1e1e" stroke-width="1.5"/>
+          <text x="155" y="145" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="12.5" font-weight="700" fill="#1e1e1e">embeddingSpace: "gemma-v1"</text>
+          <text x="38" y="172" font-family="Google Sans,Arial,sans-serif" font-size="13" fill="#444">${t('Guardaste texto + vector con el modelo v1', 'You stored text + vector with model v1')}</text>
+
+          <rect x="24" y="194" width="366" height="136" rx="14" fill="#fff" stroke="#1e1e1e" stroke-width="2"/>
+          <!-- Mini 2D compass v1 -->
+          <line x1="60" y1="304" x2="184" y2="304" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr-ink)"/>
+          <line x1="92" y1="316" x2="92" y2="210" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr-ink)"/>
+          <text x="58" y="220" font-family="Roboto Mono,monospace" font-size="11.5" font-weight="700" fill="#555">+y</text>
+          <line x1="92" y1="304" x2="144" y2="234" stroke="#174ea6" stroke-width="4" marker-end="url(#arr-blue)"/>
+          <circle cx="147" cy="230" r="5.5" fill="#0d652d"/>
+          <text x="157" y="235" font-family="Roboto Mono,monospace" font-size="12" font-weight="700" fill="#174ea6">[3, 4]</text>
+          <text x="218" y="232" font-family="Google Sans,Arial,sans-serif" font-size="16" font-weight="700" fill="#1e1e1e">${t('Mismo mapa v1:', 'Same map v1:')}</text>
+          <text x="218" y="256" font-family="Google Sans,Arial,sans-serif" font-size="14.5" fill="#333">${t('Pregunta y doc [A]', 'Query and doc [A]')}</text>
+          <text x="218" y="276" font-family="Google Sans,Arial,sans-serif" font-size="14.5" fill="#333">${t('apuntan al mismo sitio', 'point together')}</text>
+          <rect x="218" y="288" width="144" height="30" rx="10" fill="#ccf6c5" stroke="#0d652d" stroke-width="2"/>
+          <text x="290" y="308" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="14.5" font-weight="700" fill="#0d652d">cos = 0.91 ✓</text>
+        </g>
+
+        <!-- COL 2: Today Chrome updates to v2 -->
+        <g${vis(step, 1)}>
+          <text x="443" y="158" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="13" font-weight="700" fill="#c5221f">v1 → v2</text>
+          <line x1="412" y1="178" x2="470" y2="178" stroke="#c5221f" stroke-width="4" marker-end="url(#arr-red)"/>
+
+          <rect x="480" y="10" width="418" height="336" rx="20" fill="#f8d8d8" stroke="#c5221f" stroke-width="2.5"/>
+          <rect x="496" y="26" width="352" height="30" rx="15" fill="#fff" stroke="#c5221f" stroke-width="2"/>
+          <text x="672" y="46" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="13" font-weight="700" fill="#c5221f">${t('2. HOY · CHROME ACTUALIZA A v2', '2. TODAY · CHROME UPDATES TO v2')}</text>
+
+          <rect x="496" y="68" width="386" height="82" rx="14" fill="#fff" stroke="#1e1e1e" stroke-width="2"/>
+          <text x="510" y="92" font-family="Google Sans,Arial,sans-serif" font-size="15.5" font-weight="700" fill="#1e1e1e">${t('Pregunta hoy: “¿Cómo cancelar?”', 'Query today: "How to cancel?"')}</text>
+          <text x="510" y="116" font-family="Roboto Mono,monospace" font-size="14.5" font-weight="700" fill="#c5221f">qVec = [-4, 3] <tspan fill="#555" font-size="12.5">${t('(sigue en 768 floats)', '(still 768 floats)')}</tspan></text>
+          <text x="510" y="139" font-family="Roboto Mono,monospace" font-size="12.5" font-weight="700" fill="#7f1d1d">embeddingSpace: "gemma-v2" <tspan fill="#555">${t('· ejes rotados 90°', '· axes rotated 90°')}</tspan></text>
+
+          <rect x="496" y="160" width="386" height="102" rx="14" fill="#fff" stroke="#c5221f" stroke-width="2"/>
+          <!-- Rotated 90deg arrows -->
+          <line x1="564" y1="242" x2="598" y2="196" stroke="#174ea6" stroke-width="3.5" marker-end="url(#arr-blue)"/>
+          <line x1="564" y1="242" x2="518" y2="208" stroke="#c5221f" stroke-width="3.5" marker-end="url(#arr-red)"/>
+          <path d="M 554 229 L 566 220 L 575 230" fill="none" stroke="#1e1e1e" stroke-width="2"/>
+          <text x="598" y="186" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="11.5" font-weight="700" fill="#174ea6">v1</text>
+          <text x="514" y="196" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="11.5" font-weight="700" fill="#c5221f">v2</text>
+          <text x="564" y="256" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="12" font-weight="700" fill="#c5221f">90°</text>
+
+          <text x="634" y="185" font-family="Roboto Mono,monospace" font-size="13.5" font-weight="700" fill="#b06000">${t('768 === 768 → 0 errores', '768 === 768 → 0 errors')}</text>
+          <text x="634" y="209" font-family="Roboto Mono,monospace" font-size="13" fill="#333">(3×-4 + 4×3) ÷ 25</text>
+          <text x="634" y="232" font-family="Roboto Mono,monospace" font-size="14" font-weight="700" fill="#c5221f">= (-12 + 12) ÷ 25 = 0.00</text>
+          <text x="634" y="252" font-family="Google Sans,Arial,sans-serif" font-size="13" font-weight="700" fill="#7f1d1d">${t('¡Misma idea → puntaje 0.00!', 'Same idea → score 0.00!')}</text>
+
+          <rect x="496" y="272" width="386" height="58" rx="12" fill="#c5221f"/>
+          <text x="689" y="298" text-anchor="middle" font-family="Google Sans,Arial,sans-serif" font-size="16.5" font-weight="700" fill="#fff">${t('✕ Falla en silencio (sin excepción JS)', '✕ Silent bug (no JS exception)')}</text>
+          <text x="689" y="320" text-anchor="middle" font-family="Google Sans,Arial,sans-serif" font-size="13.5" fill="#ffe7a5">${t('Comparar v1 guardado contra v2 nuevo da puro ruido.', 'Mixing saved v1 with new v2 returns noise.')}</text>
+        </g>
+
+        <!-- COL 3: The 2-step Fix -->
+        <g${vis(step, 2)}>
+          <text x="932" y="158" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="13" font-weight="700" fill="#0d652d">FIX</text>
+          <line x1="904" y1="178" x2="956" y2="178" stroke="#0d652d" stroke-width="4" marker-end="url(#arr-green)"/>
+
+          <rect x="966" y="10" width="396" height="336" rx="20" fill="#ccf6c5" stroke="#0d652d" stroke-width="2.5"/>
+          <rect x="982" y="26" width="300" height="30" rx="15" fill="#fff" stroke="#0d652d" stroke-width="2"/>
+          <text x="1132" y="46" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="13" font-weight="700" fill="#0d652d">${t('3. SOLUCIÓN · RE-INDEXAR', '3. FIX · CHECK & RE-INDEX')}</text>
+
+          <rect x="982" y="68" width="364" height="68" rx="12" fill="#fff" stroke="#1e1e1e" stroke-width="2"/>
+          <text x="996" y="94" font-family="Google Sans,Arial,sans-serif" font-size="15.5" font-weight="700" fill="#174ea6">${t('1) Guarda el espacio en IndexedDB', '1) Save space tag in IndexedDB')}</text>
+          <text x="996" y="120" font-family="Roboto Mono,monospace" font-size="13.5" font-weight="700" fill="#1e1e1e">{ text, vec, space: "gemma-v1" }</text>
+
+          <rect x="982" y="146" width="364" height="106" rx="12" fill="#f5f8fa" stroke="#1e1e1e" stroke-width="2"/>
+          <text x="996" y="170" font-family="Google Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#1e1e1e">${t('2) Antes de buscar, compara:', '2) Before searching, check:')}</text>
+          <text x="996" y="196" font-family="Roboto Mono,monospace" font-size="13.5" font-weight="700" fill="#174ea6">if (savedSpace !== currentSpace)</text>
+          <text x="1014" y="218" font-family="Roboto Mono,monospace" font-size="13.5" font-weight="700" fill="#0d652d">await reindexAllDocs(); // → v2</text>
+          <text x="996" y="240" font-family="Google Sans,Arial,sans-serif" font-size="13" fill="#444">${t('(y re-indexa también si editan una nota)', '(and re-index whenever notes change)')}</text>
+
+          <rect x="982" y="262" width="364" height="68" rx="12" fill="#1e1e1e"/>
+          <text x="1164" y="290" text-anchor="middle" font-family="Google Sans,Arial,sans-serif" font-size="17" font-weight="700" fill="#ccf6c5">${t('✓ Índice y pregunta en el mismo mapa', '✓ Index & query on the same map')}</text>
+          <text x="1164" y="316" text-anchor="middle" font-family="Roboto Mono,monospace" font-size="13.5" fill="#fff">doc [A] (v2) ↔ query (v2) → cos = 0.91</text>
+        </g>
+      </svg>`;
+    }
+
     return '';
   }
 
