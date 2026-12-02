@@ -23,7 +23,7 @@ window.TALK_EN = {
     {
       id: 'opening',
       title: 'Zero-Server Grounded RAG:<br>search by meaning,<br>answer with evidence.',
-      subtitle: 'From zero to on-device embeddings, visual math, and hallucination gates.<br>Step by step with explicit arrows, 4 code patterns, and 3 live demos.',
+      subtitle: 'SemanticEmbedder, cosine similarity, and LanguageModel in Chrome.',
       speaker: 'Sebastián Gómez · Google Developer Expert (Web Technologies)',
       notes: [
         'Hi, I am Sebastián Gómez, Google Developer Expert in Web Technologies. Let me start with a direct question: what if you want semantic search and RAG over private user notes without running a vector database or sending a single paragraph off the device?\n\nToday we assume zero background. We begin at level zero — with treasure maps, directional arrows, and tiny arithmetic an 8-year-old can count on their fingers — to see what an embedding is, how cosine similarity works, and how RAG connects text to evidence.\n\nThen we take it to production in Chrome with four executable patterns, three live demos, a closing Auditor Prompt gift, and a prize quiz.',
@@ -216,7 +216,7 @@ window.TALK_EN = {
       id: 'cosine-compass-eli8',
       eyebrow: 'Act 2 · Cosine similarity (ELI8)',
       title: 'Cosine similarity: a compass that only measures angle θ.',
-      subtitle: 'Skip intimidating formulas — picture two arrows starting from the same center.',
+      subtitle: 'Two arrows starting from the same center: cosine only measures the angle between them.',
       builds: ['14° (paraphrase) and 90° (unrelated)', '180° (opposites) and the arrow-length rule'],
       notes: [
         'How do we fix keyword blindness? Cosine similarity. To make it click for an 8-year-old, picture a compass with two arrows: blue for your query and colored for a document. Exact same direction (0 degrees) gives +1.00 — twin meanings.',
@@ -623,7 +623,7 @@ window.TALK_EN = {
       id: 'closing',
       eyebrow: 'THANK YOU! · BROWSER RAG @ DEVFEST {city}',
       title: 'Thank you, {city}!',
-      subtitle: 'Let us keep shipping private semantic search and grounded RAG in the browser with solid engineering. Scan to connect:',
+      subtitle: 'Here are my links, demo code, and write-ups. Scan to connect:',
       socials: [
         { label: 'Website' },
         { label: 'LinkedIn' },

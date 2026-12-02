@@ -26,7 +26,7 @@ window.TALK = {
       id: 'opening',
       kind: 'title',
       title: 'RAG 100 % en el navegador:<br>busca por significado,<br>responde con evidencia.',
-      subtitle: 'De cero a embeddings locales, matemática visual y compuertas contra alucinaciones.<br>Paso a paso con flechas claras, 4 patrones en código y 3 demos en vivo.',
+      subtitle: 'SemanticEmbedder, similitud coseno y LanguageModel en Chrome.',
       speaker: 'Sebastián Gómez · Google Developer Expert (Web Technologies)',
       photo: 'assets/sebastian-gomez.jpg',
       badge: 'assets/gde-web-badge.svg',

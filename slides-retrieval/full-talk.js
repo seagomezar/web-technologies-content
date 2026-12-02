@@ -190,7 +190,7 @@ TALK.slides.push(
     boardLayout: 'wide',
     eyebrow: 'Acto 2 · Similitud coseno (nivel 8 años)',
     title: 'Similitud coseno: una brújula que solo mide el ángulo θ.',
-    subtitle: 'Olvida fórmulas intimidantes: imagina dos flechas saliendo del mismo centro.',
+    subtitle: 'Dos flechas saliendo del mismo centro: el coseno solo mide el ángulo entre ellas.',
     minutes: 1.5,
     builds: ['14° (paráfrasis) y 90° (temas distintos)', '180° (opuestos) y la regla del largo'],
     notes: [
@@ -721,7 +721,7 @@ TALK.slides.push(
     kind: 'closing',
     eyebrow: '¡GRACIAS! · RAG LOCAL @ DEVFEST {city}',
     title: '¡Gracias, {city}!',
-    subtitle: 'Sigamos construyendo búsqueda semántica y RAG privado en el navegador con ingeniería seria. Escanea para conectar:',
+    subtitle: 'Aquí quedan mis redes, el código de los demos y los artículos. Escanea para conectar:',
     socials: [
       { label: 'Sitio Web', handle: 'sebastian-gomez.com', href: 'https://www.sebastian-gomez.com/', qr: 'assets/qr/social-website.svg', tone: 'blue' },
       { label: 'LinkedIn', handle: 'sebastian-gomez-software', href: 'https://www.linkedin.com/in/sebastian-gomez-software/', qr: 'assets/qr/social-linkedin.svg', tone: 'yellow' },
