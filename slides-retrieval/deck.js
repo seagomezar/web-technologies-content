@@ -207,7 +207,7 @@
         : '';
       const labelHtml = slide.codeLabel ? `<p class="code-label" id="code-label">${escape(slide.codeLabel)}</p>` : '';
       const ariaAttr = slide.codeLabel ? 'aria-labelledby="code-label"' : `aria-label="${escape(clean(slide.title))}"`;
-      return `<div class="code-copy${qrHtml ? ' has-qr' : ''}"><h2>${slide.title}</h2><p class="subhead">${slide.subtitle}</p>${linksHtml}${qrHtml}</div><div class="code-example">${labelHtml}<pre class="code-window${dense}" role="region" ${ariaAttr}><code lang="${I18N.lang}">${slide.code.split('\n').map((line, i) => `<span class="code-line${focus.includes(i + 1) ? ' is-focused' : ''}" data-line="${i + 1}">${codeLine(line)}</span>`).join('\n')}</code></pre>${hasLegend ? legendHtml : bannerHtml}</div>`;
+      return `<div class="code-copy${qrHtml ? ' has-qr' : ''}"><h2>${slide.title}</h2><p class="subhead">${slide.subtitle}</p>${linksHtml}${qrHtml}</div><div class="code-example">${labelHtml}<pre class="code-window${dense}" role="region" ${ariaAttr}><code lang="${I18N.lang}">${slide.code.split('\n').map((line, i) => `<span class="code-line${focus.includes(i + 1) ? ' is-focused' : ''}" data-line="${i + 1}">${codeLine(line)}</span>`).join('\n')}</code></pre>${bannerHtml}${legendHtml}</div>`;
     }
 
     const visualExtras = s => {

@@ -54,15 +54,15 @@ En cambio, “receta de pasta” se dispara a [1.3, 8.8]: casi 77 grados de sepa
 
 **[Apertura]**
 
-Ahora que ya sabes qué es un embedding —una lista de coordenadas en el mapa del significado— viene la pregunta de arquitectura: ¿dónde calculamos esas coordenadas? En la nube cada párrafo sale por red, pagas por token, mantienes una base vectorial y dependes de internet.
+Ya vimos que un embedding es una lista de coordenadas en el mapa del significado. La pregunta práctica es dónde calcular esas coordenadas: en la nube cada texto viaja por red, pagas por token y mantienes una base vectorial aparte.
 
-**[Paso 1 · Nube vs. navegador]**
+**[Paso 1 · Qué hace cada línea]**
 
-Con Chrome Built-in AI ese cálculo ocurre directo en el dispositivo del usuario. Cero API keys expuestas, cero factura por consulta y tus notas privadas nunca abandonan la pestaña.
+Con Chrome Built-in AI ese cálculo corre en el equipo del usuario con tres pasos mínimos: primero preguntas si el navegador soporta el modelo con availability(), luego abres la sesión local con create() y finalmente llamas embed() para recibir el Float32Array sin enviar nada a un servidor.
 
 **[Paso 2 · Hola mundo en 3 líneas]**
 
-Y mira el Hola mundo en tres líneas: consultas availability(), creas la sesión con create() y llamas embed(text, { taskType }). El resto de esta charla te enseña la matemática visual detrás de esas llamadas y los cuatro patrones para llevarlas a producción.
+Esas tres líneas bastan para probar la API, pero en producción faltan reglas de seguridad: qué taskType pasar, cómo evitar divisiones por cero y cómo liberar memoria. Eso es justo lo que desarmamos en las siguientes diapositivas.
 
 ---
 
@@ -194,39 +194,39 @@ Grábate esta regla: taskType siempre va en cada llamada a embed(), jamás en Se
 
 ---
 
-## Diapositiva 13 · Patrón 1: Indexar y consultar con taskType asimétrico. (18:00–19:30)
+## Diapositiva 13 · Patrón 1: Convertir documentos y pregunta en vectores. (18:00–19:30)
 
 **[Apertura]**
 
-Aquí tienes el primer patrón ejecutable. Antes del clic resuelves embeddingSpace con SemanticEmbedder.params?.() y sondeas availability(opts) sin bajar un byte. Si regresa unavailable, mantienes tu búsqueda léxica como respaldo.
+Veamos línea por línea qué hace este primer patrón. En las líneas 1 a 5 le preguntamos a Chrome qué espacio vectorial soporta con params?.() —para no dejar el nombre fijo en el código— y luego consultamos availability(opts) sin descargar nada. Si el dispositivo devuelve unavailable, salimos hacia showFallback() con búsqueda por palabras sin romper la página.
 
-**[Paso 1 · taskType asimétrico en embed()]**
+**[Paso 1 · Vectorizar documentos y pregunta]**
 
-Ya dentro del clic humano llamas a create({ ...opts, signal, monitor }) para conservar userActivation y reportar downloadprogress. Luego vectorizas el lote de documentos con retrieval-document y la consulta con retrieval-query.
+En las líneas 8 a 12, ya dentro del clic del usuario, abrimos el embedder pasando signal para poder cancelar y monitor para mostrar el progreso de descarga. Primero convertimos todo el arreglo docs en vectores usando retrieval-document, después convertimos la pregunta query usando retrieval-query, y entregamos ambos grupos a rank().
 
-**[Paso 2 · finally { emb?.destroy() }]**
+**[Paso 2 · Liberar memoria en finally]**
 
-Por último, emb?.destroy() corre en finally pase lo que pase para devolver la memoria al instante.
+Por último, fíjate en el bloque try / finally de las líneas 6, 7, 13 y 14: termine bien o falle a mitad de camino, emb?.destroy() libera la memoria local al instante en vez de esperar al recolector de basura.
 
 ---
 
-## Diapositiva 14 · Patrón 2: Similitud coseno blindada contra NaN. (19:30–21:00)
+## Diapositiva 14 · Patrón 2: Medir qué tan cerca apuntan dos vectores (sin NaN). (19:30–21:00)
 
 **[Apertura]**
 
-Ahora mira el Patrón 2 y verás qué fácil se lee después de nuestra cuenta con [3, 4] y [4, 3]. El primer candado ni siquiera es aritmético: confirmas que a.embeddingSpace coincida con b.embeddingSpace.
+Esta función traduce directo a JavaScript la cuenta de 3 pasos que hicimos con [3, 4] y [4, 3]. En las líneas 1 a 3 va el primer control: antes de multiplicar un solo número, confirmamos que a y b vengan del mismo embeddingSpace; si salieron de modelos distintos, sus ejes no coinciden y debemos fallar rápido.
 
-**[Paso 1 · Validar dimensiones]**
+**[Paso 1 · Verificar igual longitud]**
 
-Después verificas que ambos arreglos existan y tengan igual longitud, sin hardcodear 256 ni 768.
+En las líneas 4 a 6 verificamos que ambos arreglos tengan datos y exactamente la misma longitud, sin fijar nunca 256 ni 768 porque el modelo puede cambiar de tamaño entre versiones.
 
-**[Paso 2 · Los 3 pasos en un bucle for]**
+**[Paso 2 · Pasos 1 y 2 en un bucle]**
 
-Y aquí en el bucle for ocurre exactamente lo que calculamos a mano: dot += x[i] * y[i] multiplica en parejas y suma (nuestro 24), mientras na y nb suman los cuadrados para Pitágoras (nuestro 5 y 5), validando siempre Number.isFinite.
+En las líneas 7 a 11 ocurre el cálculo central dentro de un solo bucle for: dot suma las multiplicaciones por pareja (nuestro 24), mientras na y nb suman los cuadrados para calcular el largo de cada flecha con Pitágoras (nuestro 5 y 5). Si algún número almacenado en IndexedDB llega como NaN o Infinity, Number.isFinite corta devolviendo 0.
 
-**[Paso 3 · Evitar 0/0 y acotar [-1, 1]]**
+**[Paso 3 · Dividir sin 0/0 ni NaN]**
 
-Al cierre aplicamos el Paso 3 blindado: si alguna norma vale 0 devolvemos 0 para evitar NaN, y acotamos dot / Math.sqrt(na * nb) al rango exacto [-1, 1].
+En las líneas 12 a 14 cerramos la división: si alguno de los vectores es cero devolvemos 0 en vez de 0/0 = NaN, y acotamos dot / Math.sqrt(na * nb) a [-1, 1] para que un decimal como 1.0000002 no rompa barras ni umbrales.
 
 ---
 
@@ -274,23 +274,23 @@ La regla de producción es tajante: guarda siempre el string embeddingSpace junt
 
 ---
 
-## Diapositiva 18 · Patrón 3: Deduplicación simétrica e invalidación. (25:30–27:00)
+## Diapositiva 18 · Patrón 3: Encontrar notas duplicadas y limpiar caché. (25:30–27:00)
 
 **[Apertura]**
 
-En el Patrón 3 implementamos exactamente la regla de los saludos de mano. Primero observa onCorpusEdit(): apenas se agrega o edita una nota, limpias pairs y pasas el estado a stale.
+Este código implementa nuestra regla de los saludos de mano. En las líneas 1 y 2 definimos onCorpusEdit(): apenas se agrega o modifica una nota, vacía pairs y cambia status a stale para que la interfaz jamás muestre puntajes de un corpus viejo.
 
-**[Paso 1 · Lote semantic-similarity]**
+**[Paso 1 · 1 llamada con semantic-similarity]**
 
-Como comparamos nota contra nota en igualdad de condiciones, enviamos todo el arreglo en un solo lote con taskType: "semantic-similarity".
+En las líneas 6 a 8 abrimos SemanticEmbedder y pasamos todo el arreglo notes de una sola vez usando taskType "semantic-similarity", porque aquí comparamos nota contra nota en igualdad de condiciones.
 
-**[Paso 2 · Pares n(n−1)/2 + filtro vivo]**
+**[Paso 2 · Comparar cada par y filtrar]**
 
-Luego dos bucles for calculan los n(n−1)/2 pares únicos con safeCosine y los ordenan. Mover el slider filtra en memoria sin re-ejecutar el modelo.
+En las líneas 9 a 14 los dos bucles for —con j empezando en i + 1 para no repetir saludos— calculan safeCosine de cada pareja única, ordenan de mayor a menor y filtran por floor en memoria sin volver a llamar al modelo.
 
-**[Paso 3 · Cierre limpio en finally]**
+**[Paso 3 · Cerrar sesión en finally]**
 
-Y finally destruye la sesión del embedder en el mismo turno.
+Y en las líneas 4, 5 y 15 el bloque finally ejecuta emb?.destroy() apenas termina el cálculo.
 
 ---
 
@@ -368,23 +368,23 @@ Y con honestidad técnica: comprobar [B] garantiza trazabilidad del documento en
 
 ---
 
-## Diapositiva 24 · Patrón 4: Compuerta, citas y doble limpieza. (34:00–35:30)
+## Diapositiva 24 · Patrón 4: Responder solo con evidencia y verificar citas. (34:00–35:30)
 
 **[Apertura]**
 
-Aquí está el código exacto de la flecha verde y la flecha roja. Las líneas 1 y 2 son tu compuerta: si ningún pasaje supera floor, regresas abstain() antes de tocar LanguageModel.
+Aquí está el código exacto de la flecha verde y la flecha roja del diagrama anterior. Las líneas 1 y 2 son el freno: nos quedamos con máximo 3 notas cuyo score supere floor; si el arreglo queda vacío, ejecutamos abstain() y nunca creamos sesión de LanguageModel.
 
-**[Paso 1 · AbortController + pagehide]**
+**[Paso 1 · Cancelar con AbortController]**
 
-Solo si hay evidencia creas AbortController, conectas pagehide y pasas signal a create() y prompt().
+En las líneas 3 a 5 y 8 a 9 abrimos un AbortController atado a pagehide —para cancelar si el usuario cierra o cambia de pestaña— y pasamos ese mismo signal a LanguageModel.create() y session.prompt().
 
-**[Paso 2 · Auditoría [A]–[F] + textContent]**
+**[Paso 2 · Auditar citas [A]–[F] sin XSS]**
 
-Al llegar la respuesta auditas los corchetes [A]–[F] contra eligible y escribes en out.textContent para cero riesgo XSS.
+En las líneas 10 a 14 auditamos la respuesta: la regex extrae cada marca [A]–[F], confirmamos que exista al menos una cita y que todas pertenezcan a los IDs elegibles, y escribimos en out.textContent para no inyectar HTML peligroso.
 
-**[Paso 3 · finally { session?.destroy() }]**
+**[Paso 3 · Cerrar LanguageModel en finally]**
 
-Y en finally cierras LanguageModel: sumado al destroy() del embedder, siempre cierras exacto 2 creadas = 2 destruidas.
+Por último, en las líneas 6, 7 y 15 el bloque finally cierra session?.destroy(). Sumado al cierre del embedder, las cuentas siempre cuadran: 2 sesiones creadas, 2 destruidas.
 
 ---
 
