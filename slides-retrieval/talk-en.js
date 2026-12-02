@@ -4,7 +4,7 @@ window.TALK_EN = {
   defaults: {
     structure: 'Step-by-step 40-minute talk from first principles on browser embeddings, visual math, and grounded RAG: 29 slides and 3 live demos',
     language: 'English',
-    city: 'Bogotá',
+    city: 'Virtual',
   },
   sources: [
     { title: 'Explainer: Built-in Semantic Embedder API', url: 'https://github.com/explainers-by-googlers/embedding-api' },

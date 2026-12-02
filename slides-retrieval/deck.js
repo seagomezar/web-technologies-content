@@ -328,7 +328,10 @@
     if (slide.kind === 'closing') {
       const socials = (slide.socials || []).map(s => `<a class="social-qr-card ${s.tone || 'blue'}" href="${escape(s.href)}" target="_blank" rel="noopener"><span class="social-qr-head">${escape(s.label)} ↗</span><div class="social-qr-img"><img src="${escape(s.qr)}" alt="QR · ${escape(s.label)}" width="132" height="132"></div><span class="social-qr-handle">${escape(s.handle)}</span></a>`).join('');
       const portrait = slide.photo ? `<div class="closing-speaker"><img class="closing-photo" src="${escape(slide.photo)}" alt="${escape(slide.speakerName || '')}" width="230" height="285">${slide.badge ? `<img class="closing-badge" src="${escape(slide.badge)}" alt="Google Developer Expert · Web Technologies" width="285">` : ''}<div class="closing-meta"><strong>${escape(slide.speakerName || '')}</strong><span>${escape(slide.speakerRole || '')}</span>${slide.speakerTitle ? `<span class="closing-title">${escape(slide.speakerTitle)}</span>` : ''}${slide.speakerSite ? `<a class="closing-site" href="${escape(slide.speakerSiteUrl || 'https://' + slide.speakerSite)}" target="_blank" rel="noopener">${escape(slide.speakerSite)}</a>` : ''}</div></div>` : '';
-      return `<div class="closing-wrap"><div class="closing-copy"><p class="closing-pill">${withCity(slide.eyebrow || '')}</p><h1>${withCity(slide.title)}</h1><p class="subhead">${slide.subtitle || ''}</p><div class="social-qr-grid">${socials}</div></div>${portrait}</div>`;
+      const closingTitle = (city.toLowerCase() === 'virtual' && String(slide.title || '').includes('{city}'))
+        ? (es ? '¡Gracias!' : 'Thank you!')
+        : withCity(slide.title);
+      return `<div class="closing-wrap"><div class="closing-copy"><p class="closing-pill">${withCity(slide.eyebrow || '')}</p><h1>${closingTitle}</h1><p class="subhead">${slide.subtitle || ''}</p><div class="social-qr-grid">${socials}</div></div>${portrait}</div>`;
     }
 
     return `<h2>${slide.title}</h2><p class="subhead">${slide.subtitle || ''}</p>`;

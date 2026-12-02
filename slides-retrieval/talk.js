@@ -6,7 +6,7 @@ window.TALK = {
   defaults: {
     structure: 'Charla paso a paso de 40 minutos desde cero sobre embeddings, matemática visual y RAG local en Chrome: 29 diapositivas y 3 demos',
     language: 'Spanish',
-    city: 'Bogotá',
+    city: 'Virtual',
   },
   sources: [
     { title: 'Explainer: Built-in Semantic Embedder API', url: 'https://github.com/explainers-by-googlers/embedding-api' },
