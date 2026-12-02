@@ -377,14 +377,13 @@ window.TALK_EN = {
     },
     {
       id: 'reindex-dimension-trap',
-      eyebrow: 'Act 4 · IndexedDB cache & model updates',
-      title: 'If Chrome updates the model, your saved index breaks.',
-      subtitle: 'Same length (768) with zero JS error, yet axes rotate and cosine drops to 0.00:',
-      builds: ['Chrome updates to v2 → cosine drops to 0.00', 'Save embeddingSpace & re-index'],
+      eyebrow: 'Act 4 · What if Google updates the embeddings?',
+      title: 'If Google updates the model, re-index your notes.',
+      subtitle: 'Old saved vectors and new model vectors cannot be mixed:',
+      builds: ['What to do when Google updates the model'],
       notes: [
-        'Here is the quietest bug when persisting embeddings in IndexedDB as we did in Pattern 1. Look at Column 1: yesterday you embedded doc [A] with model v1 and saved it alongside embeddingSpace "gemma-v1". On that map, query and doc point together at 0.91.',
-        'Now look at Column 2: today Chrome updates the model to v2. The vector still has 768 floats — so x.length === y.length passes with zero JS errors — yet v2 rotated the axes 90 degrees so today’s query becomes [-4, 3]. Multiplying yesterday’s [3, 4] by today’s [-4, 3] gives (−12 + 12) ÷ 25 = 0.00: the exact same meaning scores zero silently.',
-        'Column 3 shows the two-step fix: always save embeddingSpace next to your IndexedDB vectors and check savedSpace !== currentSpace before searching. Whenever the model space changes — or notes are edited — re-index on v2 and cosine returns to 0.91.',
+        'A common question once you persist vectors in IndexedDB is: what happens if Google updates Chrome’s embeddings model tomorrow? Look at the left card. Yesterday you saved "Cancel" with v1; today Google updates to v2 and the exact same phrase gets different coordinates. Both vectors still have 768 floats so JavaScript throws no error — yet mixing two incompatible maps silently breaks search.',
+        'The right card shows the simple two-step rule: first, store the version tag (embeddingSpace) alongside your notes in IndexedDB; second, whenever you detect that Google updated the model and the version changed, recompute your note vectors once. Everything aligns on v2 and search works accurately again.',
       ],
     },
     {

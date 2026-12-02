@@ -262,19 +262,15 @@ Y lo mejor: vectorizamos las 4 notas una sola vez en lote; mover el slider de um
 
 ---
 
-## Diapositiva 17 · Si Chrome actualiza el modelo, tu índice guardado se rompe. (24:30–25:30)
+## Diapositiva 17 · Si Google actualiza el modelo, vuelve a indexar tus notas. (24:30–25:30)
 
 **[Apertura]**
 
-Aquí va el error más silencioso cuando guardas embeddings en IndexedDB como vimos en el Patrón 1. Mira la columna 1: ayer vectorizaste el documento [A] con el modelo v1 y lo guardaste en IndexedDB junto a su etiqueta embeddingSpace "gemma-v1". En ese mapa, el documento [A] y tu pregunta apuntan en la misma dirección y marcan 0.91.
+Una pregunta muy común cuando guardas vectores en IndexedDB es: ¿qué pasa si mañana Google actualiza el modelo de embeddings en Chrome? Mira el bloque de la izquierda. Ayer guardaste “Cancelar” con el modelo v1 y obtuviste un vector; hoy Google actualiza a v2 y la misma frase produce coordenadas distintas. Aunque ambos vectores sigan teniendo 768 números y tu código no lance ningún error, estás mezclando dos mapas incompatibles y la búsqueda empieza a fallar en silencio.
 
-**[Paso 1 · Chrome actualiza a v2 → coseno cae a 0.00]**
+**[Paso 1 · Qué hacer si Google actualiza el modelo]**
 
-Ahora mira la columna 2: hoy Chrome actualiza el modelo a v2. El vector sigue teniendo exactamente 768 números —así que x.length === y.length pasa sin lanzar ningún error en JavaScript—, pero el modelo nuevo rotó los ejes 90 grados: tu pregunta ahora sale como [-4, 3]. Al multiplicar el [3, 4] guardado de ayer por el [-4, 3] de hoy da (−12 + 12) ÷ 25 = 0.00: la misma idea devuelve cero en silencio.
-
-**[Paso 2 · Guardar embeddingSpace y re-indexar]**
-
-La solución está en la columna 3: guarda siempre el string embeddingSpace junto a tus vectores en IndexedDB y, antes de buscar, compara savedSpace !== currentSpace. Si cambió la versión del modelo —o el usuario editó alguna nota—, vuelves a indexar tus documentos en v2 y el coseno vuelve a 0.91.
+La solución en el bloque derecho es muy sencilla y solo tiene dos pasos: primero, guarda el nombre de la versión (embeddingSpace) junto a tus notas en IndexedDB; segundo, si al abrir tu app ves que Google actualizó el modelo y la versión cambió, vuelves a calcular los vectores de tus notas una sola vez. Con eso todo queda alineado en v2 y tu búsqueda vuelve a acertar.
 
 ---
 
