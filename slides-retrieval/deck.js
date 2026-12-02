@@ -256,6 +256,19 @@
       return `<div class="title-layout"><div class="title-copy"><h1>${slide.title}</h1><p class="subhead">${slide.subtitle}</p><p class="speaker">${slide.speaker}</p></div>${portrait}</div>`;
     }
 
+    if (slide.kind === 'svg-board') {
+      const svgMarkup = window.RETRIEVAL_DIAGRAMS?.render(slide.boardId, I18N.lang, state.step) || '';
+      if (slide.boardLayout === 'split') {
+        const cards = (slide.points || []).map(p => {
+          const stepReq = p.step ?? 0;
+          const pending = stepReq > state.step;
+          return `<div class="visual-point ${p.color || 'blue'} ${stepReq ? 'build' : ''} ${pending ? 'pending' : ''}" ${pending ? 'aria-hidden="true" inert' : ''}><strong>${escape(p.title)}</strong><span>${escape(p.body)}</span></div>`;
+        }).join('');
+        return `<div class="visual-copy"><p class="eyebrow">${escape(slide.eyebrow || '')}</p><h2>${slide.title}</h2>${slide.subtitle ? `<p class="subhead">${slide.subtitle}</p>` : ''}${cards ? `<div class="visual-points">${cards}</div>` : ''}${visualExtras(slide)}</div><div class="visual-stage"><div class="svg-board-split-wrap">${svgMarkup}</div></div>`;
+      }
+      return `<div class="svg-board-head"><div><p class="eyebrow">${escape(slide.eyebrow || '')}</p><h2 class="single-line">${slide.title}</h2></div>${slide.subtitle ? `<p class="subhead">${slide.subtitle}</p>` : ''}</div><div class="svg-board-stage">${svgMarkup}</div>`;
+    }
+
     if (slide.kind === 'diagram') {
       const singleLine = !String(slide.title || '').includes('<br');
       const linksHtml = slide.links?.length
@@ -346,17 +359,19 @@
     const stepSuffix = slide.builds.length ? ` · ${es ? 'paso' : 'step'} ${state.step}/${slide.builds.length}` : '';
     const slideKindClass = slide.kind === 'code'
       ? 'code-slide'
-      : (slide.kind === 'meme' || slide.kind === 'media' || slide.kind === 'qr-spotlight')
+      : (slide.kind === 'meme' || slide.kind === 'media' || slide.kind === 'qr-spotlight' || (slide.kind === 'svg-board' && slide.boardLayout === 'split'))
         ? 'visual-slide'
-        : slide.kind === 'title'
-          ? 'title-slide'
-          : slide.kind === 'closing'
-            ? 'closing-slide'
-            : slide.kind === 'statement' && slide.demoCards?.length
-              ? 'wide statement-qr-slide'
-              : slide.kind === 'quiz'
-                ? 'wide quiz-slide'
-                : 'wide';
+        : slide.kind === 'svg-board'
+          ? 'wide svg-board-slide'
+          : slide.kind === 'title'
+            ? 'title-slide'
+            : slide.kind === 'closing'
+              ? 'closing-slide'
+              : slide.kind === 'statement' && slide.demoCards?.length
+                ? 'wide statement-qr-slide'
+                : slide.kind === 'quiz'
+                  ? 'wide quiz-slide'
+                  : 'wide';
 
     viewport.innerHTML = `<article class="slide" tabindex="-1" aria-label="${state.index + 1} ${es ? 'de' : 'of'} ${slides.length}"><div class="panel-shape" aria-hidden="true"></div><div class="lockup" aria-label="Web @DevFest ${escape(city)}"><span class="brace" aria-hidden="true">{</span><div class="lockup-copy">Web<br><strong>@DevFest</strong><div class="city">${escape(city)}</div></div><span class="brace" aria-hidden="true">}</span></div><div class="slide-content ${slideKindClass}">${body(slide)}</div><span class="slide-number">${String(state.index + 1).padStart(2, '0')} / ${slides.length}${stepSuffix}</span><img class="gdg-logo" src="assets/gdg-logo.png" alt="Google Developer Groups" width="636" height="192"></article>`;
     document.title = `${state.index + 1}. ${clean(withCity(slide.title))} | ${TALK.title}`;

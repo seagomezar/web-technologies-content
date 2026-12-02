@@ -1,13 +1,13 @@
 {
-  "checkedAt": "2026-12-01T19:39:50.685Z",
+  "checkedAt": "2026-12-02T02:48:04.212Z",
   "deck": "slides-retrieval",
   "checks": [
     {
-      "name": "ES: all 20 retrieval slides (5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "name": "ES: all 29 retrieval slides (9 SVG arrow boards + 5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
       "status": "pass"
     },
     {
-      "name": "ES: Slide 4 copyable chrome:// flag pill morphs to Copied without advancing slide",
+      "name": "ES: chrome-flags-setup copyable chrome:// flag pill morphs to Copied without advancing slide",
       "status": "pass"
     },
     {
@@ -15,19 +15,19 @@
       "status": "pass"
     },
     {
-      "name": "ES: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly",
+      "name": "ES: Closing (?city= + 4 social QRs) and Quiz click/step reveal work cleanly",
       "status": "pass"
     },
     {
-      "name": "ES: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine",
+      "name": "ES: Presenter View syncs builds, previews current/next slides, and runs 40-minute clock state machine",
       "status": "pass"
     },
     {
-      "name": "EN: all 20 retrieval slides (5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
+      "name": "EN: all 29 retrieval slides (9 SVG arrow boards + 5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths",
       "status": "pass"
     },
     {
-      "name": "EN: Slide 4 copyable chrome:// flag pill morphs to Copied without advancing slide",
+      "name": "EN: chrome-flags-setup copyable chrome:// flag pill morphs to Copied without advancing slide",
       "status": "pass"
     },
     {
@@ -35,11 +35,11 @@
       "status": "pass"
     },
     {
-      "name": "EN: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly",
+      "name": "EN: Closing (?city= + 4 social QRs) and Quiz click/step reveal work cleanly",
       "status": "pass"
     },
     {
-      "name": "EN: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine",
+      "name": "EN: Presenter View syncs builds, previews current/next slides, and runs 40-minute clock state machine",
       "status": "pass"
     },
     {
@@ -47,7 +47,7 @@
       "status": "pass"
     },
     {
-      "name": "Offline file:// mode loads local fonts, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 40 PNGs",
+      "name": "Offline file:// mode loads local fonts, 9 SVG arrow boards, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 58 PNGs",
       "status": "pass"
     },
     {

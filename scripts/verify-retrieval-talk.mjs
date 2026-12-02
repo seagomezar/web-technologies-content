@@ -85,6 +85,7 @@ try {
       planned: TALK.plannedMinutes,
       badNotes: TALK.slides.map((s, i) => (s.notes.length === s.builds.length + 1 ? null : i + 1)).filter(Boolean),
       codeSlides: TALK.slides.flatMap((s, index) => (s.kind === 'code' ? [{ ...s, index }] : [])),
+      svgSlides: TALK.slides.flatMap((s, index) => (s.kind === 'svg-board' ? [{ id: s.id, boardId: s.boardId, index }] : [])),
       demoSlides: TALK.slides.flatMap((s, index) => (s.kind === 'demo' ? [{ id: s.id, demo: s.demo, index }] : [])),
       gifsUsed: TALK.slides.flatMap(s => (s.media || []).map(m => m.src)).filter(src => src.endsWith('.gif')),
       memesUsed: TALK.slides.flatMap(s => [s.meme?.src, s.qrSpotlight?.thumb].filter(Boolean)),
@@ -92,12 +93,13 @@ try {
     }));
 
     assert.equal(meta.htmlLang, lang);
-    assert.equal(meta.count, 20, `${lang}: expected exactly 20 slides`);
-    assert.equal(meta.uniqueIds, 20, `${lang}: slide IDs must be unique`);
-    assert.equal(meta.minutes, 30, `${lang}: expected exact 30.0 minutes`);
-    assert.equal(meta.planned, 30);
+    assert.equal(meta.count, 29, `${lang}: expected exactly 29 slides`);
+    assert.equal(meta.uniqueIds, 29, `${lang}: slide IDs must be unique`);
+    assert.equal(meta.minutes, 40, `${lang}: expected exact 40.0 minutes`);
+    assert.equal(meta.planned, 40);
     assert.deepEqual(meta.badNotes, [], `${lang}: notes.length !== builds.length + 1`);
     assert.equal(meta.codeSlides.length, 4, `${lang}: expected exactly 4 code slides`);
+    assert.equal(meta.svgSlides.length, 9, `${lang}: expected exactly 9 visual SVG arrow & math boards`);
     assert.equal(meta.demoSlides.length, 3, `${lang}: expected exactly 3 live demo slides`);
     assert.equal(new Set(meta.gifsUsed).size, 3, `${lang}: expected all 3 looping GIFs`);
     assert.equal(new Set(meta.memesUsed).size, 5, `${lang}: expected all 5 zero-text illustrations`);
@@ -126,6 +128,7 @@ try {
             '.slide-content h1', '.slide-content h2', '.slide-content h3',
             '.title-copy', '.speaker-Visual',
             '.visual-copy', '.visual-stage', '.meme-frame', '.media-card', '.qr-spotlight-card',
+            '.svg-board-head', '.svg-board-stage', '.svg-board-split-wrap', '.svg-board-graphic',
             '.code-copy', '.code-example', '.code-window', '.code-legend', '.code-step-banner',
             '.diagram-row', '.diagram-card', '.diagram-links',
             '.demo-header', '.demo-body-grid', '.demo-steps', '.demo-watch-card',
@@ -204,6 +207,15 @@ try {
             if (rightRel > 1130 && botRel > 754) out.push({ tag: `notch-bottom-right:${el.className}`, b: Math.round(botRel) });
           }
 
+          // SVG arrow board integrity check
+          const isSvgBoard = document.querySelector('.svg-board-stage, .svg-board-split-wrap');
+          if (isSvgBoard) {
+            const svg = document.querySelector('.svg-board-graphic');
+            if (!svg || !svg.querySelector('marker')) {
+              out.push({ tag: 'svg-board-missing-arrows' });
+            }
+          }
+
           // Zero broken images
           const brokenImgs = [...document.querySelectorAll('.slide img')]
             .filter(img => !img.complete || img.naturalWidth === 0)
@@ -228,10 +240,11 @@ try {
       }
     }
     assert.deepEqual(layoutIssues, [], `${lang} layout/contract issues: ${JSON.stringify(layoutIssues, null, 2)}`);
-    record(`${lang.toUpperCase()}: all 20 retrieval slides (5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths`);
+    record(`${lang.toUpperCase()}: all 29 retrieval slides (9 SVG arrow boards + 5 memes + 3 GIFs) fit cleanly with zero overflow, zero broken images, zero pause buttons, and zero leaked repo paths`);
 
-    // 2. Test Slide 4 interactive 1-click copyable chrome:// flag pill (must NOT advance the slide!)
-    await page.evaluate(() => deck.navigate(3, 2, false)); // Slide 4 (chrome-flags-setup), step 2
+    // 2. Test Slide 6 (chrome-flags-setup) interactive 1-click copyable chrome:// flag pill (must NOT advance the slide!)
+    const flagsIdx = await page.evaluate(() => TALK.slides.findIndex(s => s.id === 'chrome-flags-setup'));
+    await page.evaluate(idx => deck.navigate(idx, 2, false), flagsIdx);
     const flagBtn = page.locator('.copy-flag-pill[data-copy="chrome://flags/#semantic-embedder-api"]').first();
     await flagBtn.click();
     await page.waitForFunction(() => document.querySelector('.copy-flag-pill[data-copy="chrome://flags/#semantic-embedder-api"]')?.dataset.copied === 'true');
@@ -240,10 +253,10 @@ try {
       step: deck.getState().step,
       tag: document.querySelector('.copy-flag-pill[data-copy="chrome://flags/#semantic-embedder-api"] .copy-tag')?.textContent,
     }));
-    assert.equal(afterCopy.index, 3, `${lang}: clicking copy-flag-pill must not advance slide`);
+    assert.equal(afterCopy.index, flagsIdx, `${lang}: clicking copy-flag-pill must not advance slide`);
     assert.equal(afterCopy.step, 2, `${lang}: clicking copy-flag-pill must not advance build step`);
     assert.match(afterCopy.tag, /Copiado|Copied/);
-    record(`${lang.toUpperCase()}: Slide 4 copyable chrome:// flag pill morphs to Copied without advancing slide`);
+    record(`${lang.toUpperCase()}: chrome-flags-setup copyable chrome:// flag pill morphs to Copied without advancing slide`);
 
     // 3. Verify all 4 code slides across 3 screen sizes (exact copyable text, zero codeLabel, & exact focused lines)
     for (const size of [{ width: 1600, height: 900 }, { width: 1280, height: 720 }, { width: 900, height: 1100 }]) {
@@ -427,23 +440,26 @@ try {
     }
     record(`${lang.toUpperCase()}: all 4 retrieval code patterns execute cleanly against mocks and preserve exact focus across 3 viewports`);
 
-    // 4. Test Slide 19 ?city= override & 4 social QRs, plus Slide 20 quiz step/click reveal
+    // 4. Test Closing ?city= override & 4 social QRs, plus Quiz step/click reveal
     await page.goto(`${base}/slides-retrieval/index.html?lang=${lang}&city=Medell%C3%ADn&session=city-ret-${lang}`);
-    await page.evaluate(() => deck.navigate(18, 0, false));
-    assert(await page.locator('.closing-copy h1').textContent().then(t => t.includes('Medellín')), `${lang}: ?city= not reflected on Slide 19`);
-    assert.equal(await page.locator('.social-qr-card').count(), 4, `${lang}: Slide 19 must show exactly 4 social QRs`);
+    const closingIdx = await page.evaluate(() => TALK.slides.findIndex(s => s.id === 'closing'));
+    const quizIdx = await page.evaluate(() => TALK.slides.findIndex(s => s.id === 'audience-quiz'));
+    await page.evaluate(idx => deck.navigate(idx, 0, false), closingIdx);
+    assert(await page.locator('.closing-copy h1').textContent().then(t => t.includes('Medellín')), `${lang}: ?city= not reflected on Closing slide`);
+    assert.equal(await page.locator('.social-qr-card').count(), 4, `${lang}: Closing slide must show exactly 4 social QRs`);
 
-    await page.evaluate(() => deck.navigate(19, 0, false));
+    await page.evaluate(idx => deck.navigate(idx, 0, false), quizIdx);
     assert.equal(await page.locator('.quiz-option.is-correct').count(), 0, `${lang}: quiz answer must start hidden`);
     await page.locator('.quiz-option').nth(1).click();
     assert.equal(await page.evaluate(() => deck.getState().step), 1);
     assert.equal(await page.locator('.quiz-option.is-correct').count(), 1, `${lang}: quiz answer must reveal on click`);
     assert(await page.locator('.quiz-option.is-correct code').textContent().then(t => t.includes('retrieval-query')));
-    record(`${lang.toUpperCase()}: Slide 19 (?city= + 4 social QRs) and Slide 20 quiz click/step reveal work cleanly`);
+    record(`${lang.toUpperCase()}: Closing (?city= + 4 social QRs) and Quiz click/step reveal work cleanly`);
 
-    // 5. Test Presenter View sync, step highlight, transitions, and 30-min clock
+    // 5. Test Presenter View sync, step highlight, transitions, and 40-min clock
     await page.goto(`${base}/slides-retrieval/index.html?lang=${lang}&session=pres-ret-${lang}`);
-    await page.evaluate(() => deck.navigate(7, 0, false)); // Slide 8 (cosine-guard-code, 3 builds)
+    const cosineIdx = await page.evaluate(() => TALK.slides.findIndex(s => s.id === 'cosine-guard-code'));
+    await page.evaluate(idx => deck.navigate(idx, 0, false), cosineIdx);
     const popupPromise = context.waitForEvent('page');
     await page.keyboard.press('p');
     const presenter = await popupPromise;
@@ -452,7 +468,7 @@ try {
     const pTrans = await presenter.evaluate(() => window.presenter.getTransitions());
     assert(pTrans.clock && pTrans.connection);
     await presenter.locator('#next').click();
-    await page.waitForFunction(() => deck.getState().index === 7 && deck.getState().step === 1);
+    await page.waitForFunction(idx => deck.getState().index === idx && deck.getState().step === 1, cosineIdx);
     await wait(200);
     assert.equal(await page.evaluate(() => deck.getState().step), 1, 'Duplicate presenter command');
     await presenter.locator('#clock').click();
@@ -461,7 +477,7 @@ try {
     await page.waitForFunction(() => deck.getState().clockState === 'paused');
     await presenter.screenshot({ path: resolve(root, `review/retrieval-presenter-${lang}.png`), fullPage: true });
     await presenter.close();
-    record(`${lang.toUpperCase()}: Presenter View syncs builds, previews current/next slides, and runs 30-minute clock state machine`);
+    record(`${lang.toUpperCase()}: Presenter View syncs builds, previews current/next slides, and runs 40-minute clock state machine`);
   }
 
   // 6. Verify mockups.html 3-slide slice
@@ -470,7 +486,7 @@ try {
   assert.equal(await page.evaluate(() => deck.getState().allowedCommands.includes('openPresenter')), false);
   record('mockups.html restricts deck to opening 3 foundational slides and disables presenter popup');
 
-  // 7. Offline file:// verification + full 20-slide PNG capture in ES & EN (40 PNGs total)
+  // 7. Offline file:// verification + full 29-slide PNG capture in ES & EN (58 PNGs total)
   const offline = await browser.newContext({ offline: true, reducedMotion: 'reduce', viewport: { width: 1600, height: 900 } });
   const off = await offline.newPage();
   const externalRequests = [];
@@ -487,7 +503,8 @@ try {
     assert(await off.evaluate(() => document.fonts.check('700 30px "Google Sans"') && document.fonts.check('400 20px "Roboto Mono"')));
 
     await off.evaluate(() => document.body.classList.add('hide-controls'));
-    for (let i = 0; i < 20; i++) {
+    const totalSlides = await off.evaluate(() => TALK.slides.length);
+    for (let i = 0; i < totalSlides; i++) {
       await off.evaluate(idx => deck.navigate(idx, TALK.slides[idx].builds.length, false), i);
       await off.evaluate(async () => {
         const imgs = [...document.querySelectorAll('.slide img')];
@@ -500,17 +517,17 @@ try {
   // Test offline language switch preserving #slide.step
   const switchUrl = pathToFileURL(resolve(root, 'slides-retrieval/index.html'));
   switchUrl.search = '?lang=es';
-  switchUrl.hash = '#8.2';
+  switchUrl.hash = '#14.2';
   await off.goto(switchUrl.href);
   await off.evaluate(() => document.body.classList.remove('hide-controls'));
   await off.locator('.language-switch a[lang="en"]').click();
   await off.waitForFunction(() => document.documentElement.lang === 'en');
-  assert.equal(new URL(off.url()).hash, '#8.2');
-  assert.equal(await off.evaluate(() => deck.getState().index), 7);
+  assert.equal(new URL(off.url()).hash, '#14.2');
+  assert.equal(await off.evaluate(() => deck.getState().index), 13);
   assert.equal(await off.evaluate(() => deck.getState().step), 2);
   assert.deepEqual(externalRequests, [], `Unexpected external requests offline: ${externalRequests.join(', ')}`);
   await offline.close();
-  record('Offline file:// mode loads local fonts, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 40 PNGs');
+  record('Offline file:// mode loads local fonts, 9 SVG arrow boards, 3 GIFs, 5 memes, and 8 QRs with zero network calls, switches ES/EN preserving #slide.step, and renders all 58 PNGs');
 
   assert.deepEqual(errors, [], `Uncaught errors: ${errors.join('; ')}`);
   record('Zero console or page errors across all HTTP and offline flows');

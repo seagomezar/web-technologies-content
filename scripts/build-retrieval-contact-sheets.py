@@ -1,4 +1,4 @@
-"""Build 5x4 contact sheets for all 20 slides of the On-Device Embeddings & Grounded RAG talk (ES & EN)."""
+"""Build 5x6 contact sheets for all 29 slides of the On-Device Embeddings & Grounded RAG talk (ES & EN)."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -7,7 +7,7 @@ font = ImageFont.truetype(str(root / 'slides-retrieval/assets/roboto-mono-400.tt
 
 for lang in ('es', 'en'):
     slides = sorted((root / f'review/retrieval-{lang}').glob('slide-*.png'))
-    assert len(slides) == 20, f'Expected 20 slides for {lang}, found {len(slides)}'
+    assert len(slides) == 29, f'Expected 29 slides for {lang}, found {len(slides)}'
     columns = 5
     width = 384
     height = round(width * 9 / 16)
